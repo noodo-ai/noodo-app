@@ -1,0 +1,8 @@
+@import "./styles/base.css";
+@import "./styles/workspace.css";
+@import "./styles/navigation.css";
+@import "./styles/workspace-panel.css";
+@import "./styles/composer.css";
+@import "./styles/responsive.css";
+@import "./styles/assistant.css";
+@import "./styles/toast.css";

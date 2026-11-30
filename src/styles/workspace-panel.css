@@ -1,0 +1,14 @@
+.frame-icon-button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); cursor: pointer; transition: var(--theme-transition); }
+.frame-icon-button:hover, .frame-icon-button:focus-visible { background: var(--hover); color: var(--text); }
+.frame-icon-button:focus-visible, .brand-button:focus-visible { outline: 1px solid var(--text-muted); outline-offset: 2px; }
+.right-panel { width: var(--visible-panel-width); height: 100%; margin-left: var(--panel-gap); overflow: hidden; border: 1px solid var(--surface-line); border-radius: var(--radius-shell); background: var(--surface); opacity: 1; transition: opacity 160ms ease-out, var(--theme-transition); }
+.right-panel[aria-hidden="true"] { opacity: 0; }
+.panel-resizer { position: absolute; grid-column: 2; grid-row: 1; z-index: 35; inset: 0 auto 0 0; }
+.panel-resizer.collapsed { width: var(--workspace-inset); }
+.panel-resizer.collapsed > span { transform: translateX(-1px); }
+.panel-resizer.collapsed::before { right: 0; }
+.workspace[data-resizing], .workspace[data-resizing] * { cursor: col-resize; user-select: none; }
+
+.panel-empty { display: grid; place-content: center; justify-items: center; height: 100%; padding: 24px; }
+.panel-empty h2 { margin: 0; color: var(--text-strong); font-size: 16px; font-weight: 500; }
+.panel-empty p { margin: 8px 0 0; color: var(--text-muted); font-size: 13px; }
