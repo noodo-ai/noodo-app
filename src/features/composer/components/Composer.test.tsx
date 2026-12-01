@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { HomeHero } from './HomeHero'
 import { examples } from '../data'
@@ -72,16 +72,21 @@ it('focuses before IME composition without inserting a synthetic Process key', (
 it('focuses the end of a quick-start prompt, including choosing the same prompt again', () => {
   function Hero() {
     const [value, setValue] = useState('Old draft')
-    return <HomeHero {...props()} value={value} onChange={setValue} />
+    const textareaRef = useRef<HTMLTextAreaElement>(null)
+    return <>
+      <HomeHero value={value} onChange={setValue} textareaRef={textareaRef} />
+      <Composer {...props()} value={value} onChange={setValue} textareaRef={textareaRef} />
+    </>
   }
   render(<Hero />)
   const input = screen.getByRole('textbox', { name: 'Task input' }) as HTMLTextAreaElement
-  fireEvent.click(screen.getByRole('button', { name: examples[0] }))
+  const start = screen.getByRole('button', { name: examples[0].label })
+  fireEvent.click(start)
   expect(document.activeElement).toBe(input)
-  expect(input.value).toBe(examples[0])
+  expect(input.value).toBe(examples[0].prompt)
   expect(input.selectionStart).toBe(input.value.length)
   input.setSelectionRange(0, 0)
-  fireEvent.click(screen.getByRole('button', { name: examples[0] }))
+  fireEvent.click(start)
   expect(input.selectionStart).toBe(input.value.length)
 })
 
@@ -100,11 +105,13 @@ it('opens the context menu from the plus button or an @ trigger, and inserts a f
   expect(add.getAttribute('aria-expanded')).toBe('false')
   fireEvent.change(input, { target: { value: 'Email a@b', selectionStart: 9, selectionEnd: 9 } })
   expect(screen.queryByRole('listbox')).toBeNull()
-  fireEvent.change(input, { target: { value: 'Next: @explain later', selectionStart: 14, selectionEnd: 14 } })
-  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Explain a concept step by step'])
+  const caret = 'Next: @trend'.length
+  fireEvent.change(input, { target: { value: 'Next: @trend later', selectionStart: caret, selectionEnd: caret } })
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Chart a trend'])
   fireEvent.keyDown(input, { key: 'Enter' })
-  expect(input.value).toBe('Next: Explain a concept step by step later')
-  expect(input.selectionStart).toBe('Next: Explain a concept step by step'.length)
+  const inserted = `Next: ${examples[2].prompt}`
+  expect(input.value).toBe(`${inserted} later`)
+  expect(input.selectionStart).toBe(inserted.length)
   expect(screen.queryByRole('listbox')).toBeNull()
 })
 

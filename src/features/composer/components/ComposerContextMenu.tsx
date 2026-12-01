@@ -1,4 +1,4 @@
-import { FilePlus2, Sparkle } from 'lucide-react'
+import { FilePlus2, FileSpreadsheet, Sparkle } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ContextOption } from '../context'
 
@@ -20,15 +20,15 @@ export function ComposerContextMenu({ id, options, index, onHighlight, onSelect 
     <div className="composer-context-menu" id={id} role="listbox" aria-label="Add files and more">
       {options.length === 0 && <p className="composer-context-empty" role="status">No matching options.</p>}
       {options.map((option, row) => {
-        const Icon = option.kind === 'file' ? FilePlus2 : Sparkle
+        const Icon = option.kind === 'file' ? FilePlus2 : option.kind === 'resource' ? FileSpreadsheet : Sparkle
         return (
-          <div key={option.label} ref={row === index ? active : undefined} id={`${id}-${row}`}
+          <div key={option.kind === 'resource' ? option.id : option.label} ref={row === index ? active : undefined} id={`${id}-${row}`}
             role="option" aria-selected={row === index} className="composer-context-option"
             onPointerDown={(event) => event.preventDefault()}
             onPointerMove={() => onHighlight(row)}
             onClick={() => onSelect(option)}>
             <Icon size={16} strokeWidth={1.65} aria-hidden="true" />
-            <span>{option.label}</span>
+            <span>{option.label}{option.kind === 'resource' && <small>{option.detail}</small>}</span>
           </div>
         )
       })}

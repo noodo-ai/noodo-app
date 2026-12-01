@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
+import { render } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { AssistantMarkdown } from './AssistantMarkdown'
 
 it('renders answer headings, tables, emphasis, code and lists', () => {
@@ -27,4 +29,31 @@ it('does not execute HTML or unsafe links from model output', () => {
   )
   expect(html).not.toContain('<script>')
   expect(html).not.toContain('href="javascript:')
+})
+
+it('fades only text appended while the conversation stays visible', () => {
+  const animatedText: string[] = []
+  const animate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')
+  Object.defineProperty(Element.prototype, 'animate', {
+    configurable: true,
+    value(this: Element) { animatedText.push(this.textContent ?? '') },
+  })
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  const view = render(<AssistantMarkdown text="Existing" />)
+  try {
+    view.rerender(<AssistantMarkdown text="Existing reply" />)
+    view.rerender(<AssistantMarkdown text="Existing reply continues" visible={false} />)
+    view.rerender(<AssistantMarkdown text="Existing reply continues" />)
+    expect(view.container.textContent).toBe('Existing reply continues')
+    expect(animatedText).toEqual([' reply'])
+
+    view.rerender(<AssistantMarkdown text="Existing reply continues here." />)
+    expect(view.container.textContent).toBe('Existing reply continues here.')
+    expect(animatedText).toEqual([' reply', ' here.'])
+  } finally {
+    view.unmount()
+    vi.unstubAllGlobals()
+    if (animate) Object.defineProperty(Element.prototype, 'animate', animate)
+    else Reflect.deleteProperty(Element.prototype, 'animate')
+  }
 })

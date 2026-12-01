@@ -26,17 +26,10 @@
   .workspace-header { flex-basis: 48px; padding-inline: 6px; }
   .workspace-header-start { gap: 6px; }
   .hero-center { width: calc(100% - 24px); }
-  .home-composer { bottom: 10px; width: calc(100% - 24px); }
   .wordmark { margin-bottom: 24px; font-size: 39px; }
-  .composer { min-height: 116px; border-radius: 20px; }
-  .composer textarea { padding: 3px 16px 4px 12px; font-size: 14px; }
-  .composer-actions { padding-left: 12px; }
-  .composer.compact .composer-actions { padding-left: 12px; }
+  .composer textarea { padding-inline: 12px 16px; }
   .send-button { width: 36px; height: 36px; }
-  .chat-view { width: calc(100% - 24px); }
-  .user-message span, .assistant-message { max-width: 88%; }
-  .chat-composer { bottom: 12px; width: calc(100% - 24px); }
-  .composer.compact { min-height: 84px; }
+  .assistant-message { max-width: 88%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,39 +1,66 @@
-import { ArrowUp, Plus, Square } from 'lucide-react'
+import { ArrowUp, Plus, SquarePause } from 'lucide-react'
 import { useRef, type FormEvent, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { useComposerShortcut } from '../hooks/useComposerShortcut'
 import { useAutosizeTextarea } from '../hooks/useAutosizeTextarea'
 import { useComposerContext } from '../hooks/useComposerContext'
+import { useFileDrop } from '../hooks/useFileDrop'
 import { ComposerContextMenu } from './ComposerContextMenu'
 import { MAX_PROMPT_LENGTH } from '../../assistant/types'
+import { ResourceChip } from '../../resources/components/ResourceChip'
+import type { ContextOption } from '../context'
+import type { CsvResource } from '../../resources/types'
 
 export interface ComposerProps {
   value: string
   onChange: (value: string) => void
   onSubmit: () => void
-  compact?: boolean
+  draftKey?: string | null
   disabled?: boolean
   busy?: boolean
   onCancel?: () => void
   textareaRef?: RefObject<HTMLTextAreaElement | null>
+  messagesRef?: RefObject<HTMLDivElement | null>
+  dropSurfaceRef?: RefObject<HTMLElement | null>
+  dropEnabled?: boolean
+  resourceOptions?: ContextOption[]
+  references?: { id: string; name: string }[]
+  onAddFiles?: (files: CsvResource[]) => void
+  onReference?: (id: string) => void
+  onRemoveReference?: (id: string) => void
+  onPreviewReference?: (id: string) => void
 }
 
 export function Composer({
   value,
   onChange,
   onSubmit,
-  compact = false,
+  draftKey,
   disabled = false,
   busy = false,
   onCancel,
   textareaRef,
+  messagesRef,
+  dropSurfaceRef,
+  dropEnabled = true,
+  resourceOptions,
+  references = [],
+  onAddFiles,
+  onReference,
+  onRemoveReference,
+  onPreviewReference,
 }: ComposerProps) {
   const localInputRef = useRef<HTMLTextAreaElement>(null)
   const inputRef = textareaRef ?? localInputRef
   const fileRef = useRef<HTMLInputElement>(null)
-  const context = useComposerContext(inputRef, value, onChange, disabled || busy, () => fileRef.current?.click())
+  const formRef = useRef<HTMLFormElement>(null)
+  const context = useComposerContext(inputRef, value, onChange, disabled || busy, () => fileRef.current?.click(),
+    resourceOptions, onAddFiles, onReference, draftKey)
+  const activeDropSurface = useFileDrop(dropSurfaceRef ?? formRef,
+    dropEnabled && !disabled && !busy && !context.reading, files => void context.addFiles(files, true))
   const canSend = !!value.trim() && value.length <= MAX_PROMPT_LENGTH && !disabled && !busy && !context.reading
-  useComposerShortcut(inputRef, value, (next) => context.change(next, next.length))
-  useAutosizeTextarea(inputRef, value, compact)
+  useComposerShortcut(inputRef, value, (next) => context.change(next, next.length), messagesRef)
+  useAutosizeTextarea(inputRef, value)
   const submit = (event?: FormEvent) => {
     event?.preventDefault()
     if (canSend) {
@@ -44,13 +71,18 @@ export function Composer({
 
   return (
     <form
-      className={`composer ${compact ? 'compact' : ''}`}
+      ref={formRef}
+      className="composer"
       onSubmit={submit}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) context.close()
       }}
       aria-label="Chat composer"
     >
+      {!!references.length && <div className="composer-references" aria-label="Attached resources">
+        {references.map(resource => <ResourceChip key={resource.id} resource={resource} onPreview={onPreviewReference}
+          onRemove={onRemoveReference} removeDisabled={busy} />)}
+      </div>}
       <textarea
         ref={inputRef}
         value={value}
@@ -68,7 +100,7 @@ export function Composer({
         aria-autocomplete="list"
         aria-controls={context.open ? context.menuId : undefined}
         aria-activedescendant={context.open && context.options.length ? `${context.menuId}-${context.index}` : undefined}
-        disabled={disabled || busy}
+        disabled={disabled}
       />
       {(context.reading || context.fileStatus) && (
         <p className="composer-context-status" role="status">{context.reading ? 'Reading files…' : context.fileStatus}</p>
@@ -80,8 +112,12 @@ export function Composer({
           <Plus size={15} strokeWidth={1.7} aria-hidden="true" />
         </button>
         {busy ? (
-          <button type="button" className="send-button" onClick={onCancel} aria-label="Stop response">
-            <Square size={13} aria-hidden="true" />
+          <button type="button" className="send-button" onClick={event => {
+            // Stopping can restore the submit button before the click's default action runs.
+            event.preventDefault()
+            onCancel?.()
+          }} aria-label="Stop response">
+            <SquarePause size={16} strokeWidth={1.8} aria-hidden="true" />
           </button>
         ) : (
           <button className="send-button" disabled={!canSend} aria-label="Send task" type="submit">
@@ -97,6 +133,9 @@ export function Composer({
         }} />
       {context.open && <ComposerContextMenu id={context.menuId} options={context.options} index={context.index}
         onHighlight={context.setIndex} onSelect={context.select} />}
+      {activeDropSurface && createPortal(
+        <div className="chat-file-drop-overlay" role="status">Drop files to attach</div>, activeDropSurface,
+      )}
     </form>
   )
 }

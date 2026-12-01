@@ -45,3 +45,17 @@ it('sends up to six complete turns and truncates history only at turn boundaries
   expect(context.at(-1)?.content).toBe('Follow up')
   expect(buildMessages(turns.map(turn => ({ ...turn, prompt: 'Earlier' })), 'Follow up')).toHaveLength(13)
 })
+
+it('delivers an operation-only batch after explicit completion and discards it on a truncated stream', async () => {
+  const context = { version: 1 as const, items: [], references: [] }
+  const onOperations = vi.fn()
+  const options = { context, onOperations }
+  const operations = [{ op: 'create_table', key: 't', name: '计划表', columns: [{ name: 'Date', type: 'date' }] }]
+  const frame = 'event: resource.operations\ndata: ' + JSON.stringify({ operations }) + '\n\n'
+  stream(frame)
+  await expect(sendMessage(messages, new AbortController().signal, vi.fn(), options)).rejects.toThrow('before the response was complete')
+  expect(onOperations).not.toHaveBeenCalled()
+  stream(frame + 'event: message.completed\ndata: {}\n\n')
+  await sendMessage(messages, new AbortController().signal, vi.fn(), options)
+  expect(onOperations).toHaveBeenCalledExactlyOnceWith(operations)
+})

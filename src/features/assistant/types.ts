@@ -1,3 +1,5 @@
+import type { Board, OperationResult } from '../resources/types'
+
 export interface Conversation {
   id: string
   title: string
@@ -11,6 +13,11 @@ export interface ChatTurn {
   completedAt?: number
   status: 'responding' | 'complete' | 'stopped' | 'failed'
   error?: string
+  referenceIds?: string[]
+  resources?: Pick<OperationResult, 'created' | 'changes'>
+  proposal?: { basedOn: Board['items']; result: OperationResult }
+  resourceStatus?: string
+  resourceFailure?: boolean
 }
 
 export interface ChatMessage {

@@ -13,7 +13,7 @@
   --text-muted: rgba(255, 255, 255, 0.68);
   --text-faint: rgba(255, 255, 255, 0.5);
   --sidebar-text: var(--text);
-  --navigation-rail-background: #30302e;
+  --navigation-rail-background: #383836;
   --line: rgba(255, 255, 255, 0.12);
   --line-strong: rgba(255, 255, 255, 0.18);
   --surface-line: rgba(255, 255, 255, 0.085);
@@ -22,7 +22,7 @@
   --composer-focus-shadow: 0 0 0 3px rgba(168, 186, 195, .045), inset 0 1px 0 rgba(255, 255, 255, .04);
   --composer-line: rgba(255, 255, 255, 0.115);
   --composer-line-focus: rgba(255, 255, 255, 0.19);
-  --send-background: #393938;
+  --send-background: #585856;
   --send-text: rgba(255, 255, 255, .28);
   --send-active-background: #d7dbdc;
   --send-active-text: #1b1d1e;
@@ -48,7 +48,7 @@
   --surface: #f8f8f6;
   --raised: #eeeeec;
   --message-surface: #f1f1ef;
-  --navigation-rail-background: #f3f3f1;
+  --navigation-rail-background: #ffffff;
   --text: rgba(24, 24, 23, .9);
   --text-strong: #181817;
   --text-muted: rgba(24, 24, 23, .68);

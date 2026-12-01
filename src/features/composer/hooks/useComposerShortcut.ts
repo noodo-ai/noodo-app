@@ -1,6 +1,11 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
 
-export function useComposerShortcut(inputRef: RefObject<HTMLTextAreaElement | null>, value: string, onChange: (value: string) => void) {
+export function useComposerShortcut(
+  inputRef: RefObject<HTMLTextAreaElement | null>,
+  value: string,
+  onChange: (value: string) => void,
+  messagesRef?: RefObject<HTMLDivElement | null>,
+) {
   const pendingCaret = useRef(false)
   useLayoutEffect(() => {
     const input = inputRef.current
@@ -18,7 +23,7 @@ export function useComposerShortcut(inputRef: RefObject<HTMLTextAreaElement | nu
     }
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing || document.visibilityState === 'hidden' || !document.hasFocus()) return
     const focused = document.activeElement
-    if (focused && focused !== document.body && focused !== document.documentElement) return
+    if (focused && focused !== document.body && focused !== document.documentElement && focused !== messagesRef?.current) return
     const selection = window.getSelection()
     if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') || (selection && !selection.isCollapsed)) return
     // Focus before the IME/dead-key sequence begins; let the browser insert composed text.

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { CircleAlert, X } from 'lucide-react'
+import { Check, CircleAlert, X } from 'lucide-react'
 
 export interface ToastMessage {
   id: string
   message: string
+  error?: boolean
 }
 
-function Toast({ message }: { message: string }) {
+function Toast({ message, error = true }: Pick<ToastMessage, 'message' | 'error'>) {
   const [dismissed, setDismissed] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -18,6 +19,7 @@ function Toast({ message }: { message: string }) {
   }, [dismissed, hovered, focused])
 
   if (dismissed) return null
+  const Icon = error ? CircleAlert : Check
   return (
     <div
       className="toast"
@@ -28,8 +30,8 @@ function Toast({ message }: { message: string }) {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
       }}
     >
-      <CircleAlert className="toast-icon" size={18} strokeWidth={1.7} aria-hidden="true" />
-      <p role="alert">{message}</p>
+      <Icon className="toast-icon" size={18} strokeWidth={1.7} aria-hidden="true" />
+      <p role={error ? 'alert' : 'status'}>{message}</p>
       <button type="button" aria-label="Dismiss notification" onClick={() => setDismissed(true)}>
         <X size={16} strokeWidth={1.7} aria-hidden="true" />
       </button>
@@ -40,8 +42,8 @@ function Toast({ message }: { message: string }) {
 export function ToastRegion({ messages }: { messages: ToastMessage[] }) {
   return (
     <section className="toast-region" aria-label="Notifications">
-      {messages.filter(({ message }) => message).map(({ id, message }) => (
-        <Toast key={`${id}:${message}`} message={message} />
+      {messages.filter(({ message }) => message).map(({ id, message, error }) => (
+        <Toast key={`${id}:${message}`} message={message} error={error} />
       ))}
     </section>
   )

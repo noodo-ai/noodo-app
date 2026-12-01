@@ -23,6 +23,13 @@ Decode POST SSE across split UTF-8 and event boundaries. Require an explicit ter
 
 Keep loading, empty, error, disabled, and in-progress states explicit and accessible. Use native controls, meaningful labels, keyboard access, and focus handling. Use English interface copy by default. Keep secrets out of public `VITE_*` configuration.
 
+## Data resources
+
+- `src/features/resources` owns CSV parsing, calculation, operation application, previews, and saved snapshots. Chat owns drafts, explicit references, turns, and a board per conversation. Conversation navigation and resource previews do not trigger a request.
+- Resource IDs are stable within a board and across saved copies. A saved snapshot contains the root and its complete upstream dependency chain. Work on an immutable copy when bringing a saved resource into a new conversation.
+- Opt in to the service’s versioned resource context. Supply IDs and bounded schema, statistics, and samples. The resource event is advisory until terminal stream completion. Apply a batch atomically only against the board version used to build the request. Verify affected dependencies before updating the board or issuing a result card.
+- Retain raw imported values. Reuse the deterministic evaluator for cards, previews, export, edits, and replay. Execute only the named operations in the [service contract](../../noodo-service/README.md). Stage bulk overwrites and removed columns for explicit approval.
+
 ## Validation
 
 Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` for source changes. For layout and interaction changes, verify desktop, tablet, and mobile widths, including overflow and focus behavior. For documentation-only changes, check links and consistency.

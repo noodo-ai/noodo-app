@@ -1,20 +1,5 @@
-.hero {
-  position: absolute;
-  inset: 0;
-}
 .hero-center {
-  position: absolute;
-  top: 50%;
-  left: 50%;
   width: min(768px, calc(100% - 48px));
-  transform: translate(-50%, -50%);
-}
-.home-composer {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  width: min(768px, calc(100% - 48px));
-  transform: translateX(-50%);
 }
 .wordmark { display: flex; align-items: flex-end; justify-content: center; gap: 13px; margin-bottom: 30px; color: var(--text-strong); font-family: var(--font-brand); font-size: clamp(46px, 5vw, 58px); font-weight: 700; letter-spacing: .085em; text-align: center; white-space: nowrap; }
 .wordmark-lead { color: var(--text-muted); font-size: .48em; line-height: 1; letter-spacing: .055em; transform: translateY(-3px); }
@@ -26,23 +11,24 @@
   display: flex;
   flex-direction: column;
   row-gap: 4px;
-  padding-top: 12px;
-  min-height: 116px;
+  padding-top: 8px;
   border: 1px solid var(--composer-line);
-  border-radius: var(--radius-card);
+  border-radius: 20px;
   background: var(--composer-background);
   box-shadow: var(--composer-shadow);
   transition: var(--theme-transition);
 }
 .composer:focus-within { border-color: var(--composer-line-focus); box-shadow: var(--composer-focus-shadow); }
-.composer textarea { width: 100%; min-height: 58px; max-height: min(240px, 40dvh); flex-shrink: 0; overflow-y: hidden; padding: 3px 20px 4px 16px; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); color-scheme: inherit; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; font-size: 14px; line-height: 1.55; }
+.composer textarea { width: 100%; min-height: 36px; max-height: min(240px, 40dvh); flex-shrink: 0; overflow-y: hidden; padding: 6px 20px 6px 16px; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); color-scheme: inherit; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; font-size: 14px; line-height: 1.55; }
 .composer textarea::-webkit-scrollbar { width: 6px; }
-.composer textarea[data-fade-bottom="true"] { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .composer textarea::-webkit-scrollbar-track { background: transparent; }
 .composer textarea::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--line-strong); }
 .composer textarea::-webkit-scrollbar-corner { background: transparent; }
 .composer textarea::placeholder { color: var(--text-faint); }
-.composer-actions { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; padding: 0 10px 10px 16px; }
+@supports (field-sizing: content) {
+  .composer textarea { field-sizing: content; }
+}
+.composer-actions { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; padding: 0 8px 8px; }
 .send-button { border: 0; background: transparent; cursor: pointer; }
 .send-button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--send-background); color: var(--send-text); transition: transform var(--ease), var(--theme-transition); }
 .send-button:disabled { cursor: default; }
@@ -50,19 +36,26 @@
 .send-button:not(:disabled):hover { background: var(--send-hover-background); transform: translateY(-1px); }
 
 
-.chat-view { width: min(820px, calc(100% - 48px)); height: 100%; margin: auto; padding: 0 0 116px; animation: chatIn 320ms ease-out both; }
-@keyframes chatIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-.messages { height: calc(100% - 62px); overflow-y: auto; padding: 42px 4px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.messages { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.messages { --scroll-fade-size: 32px; }
+.composer textarea { --scroll-fade-size: 12px; }
+:is(.messages, .composer textarea)[data-fade-top="true"] { --scroll-fade-top: var(--scroll-fade-size); }
+:is(.messages, .composer textarea)[data-fade-bottom="true"] { --scroll-fade-bottom: var(--scroll-fade-size); }
+:is(.messages, .composer textarea):is([data-fade-top="true"], [data-fade-bottom="true"]) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--scroll-fade-top, 0px),
+    #000 calc(100% - var(--scroll-fade-bottom, 0px)),
+    transparent
+  );
+}
+.messages:is([data-fade-top="true"], [data-fade-bottom="true"]):focus-visible { outline-offset: -2px; }
 .message-pair { margin-bottom: 42px; }
 .user-message { display: flex; align-items: center; justify-content: flex-end; }
-.user-message span { max-width: 72%; padding: 12px 16px; border: 1px solid var(--surface-line); border-radius: 18px; background: var(--message-surface); color: var(--text); font-size: 14px; line-height: 1.55; }
 .assistant-message { display: flex; margin-top: 28px; max-width: 72%; }
 .assistant-message strong { display: block; padding-top: 5px; font-size: 14px; font-weight: 560; }
 .assistant-message p { margin: 8px 0 14px; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
-.chat-composer { position: absolute; left: 50%; bottom: 22px; width: min(768px, calc(100% - 48px)); transform: translateX(-50%); }
-.composer.compact { min-height: 88px; border-radius: 20px; }
-.composer.compact textarea { min-height: 45px; padding-top: 0; }
-.composer.compact .composer-actions { padding: 0 8px 7px 16px; }
 
 .composer-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; }
 .composer-tool:hover:not(:disabled), .composer-tool[aria-expanded="true"] { background: var(--hover); color: var(--text-strong); }

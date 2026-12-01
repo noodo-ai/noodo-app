@@ -62,6 +62,21 @@ it('preserves the position of someone reading older messages', () => {
   expect(view.messages.scrollTop).toBe(1000)
 })
 
+it('fades the message edges only when content extends past them', () => {
+  const { messages, resize } = setup()
+  const fades = () => [messages.dataset.fadeTop, messages.dataset.fadeBottom]
+
+  expect(fades()).toEqual(['true', 'false'])
+  messages.scrollTop = 500
+  fireEvent.scroll(messages)
+  expect(fades()).toEqual(['true', 'true'])
+  messages.scrollTop = 0
+  fireEvent.scroll(messages)
+  expect(fades()).toEqual(['false', 'true'])
+  resize(600, 600)
+  expect(fades()).toEqual(['false', 'false'])
+})
+
 it('disconnects the observer on unmount', () => {
   const view = setup()
   view.unmount()

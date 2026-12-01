@@ -1,19 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
+import { buildResourceContext } from '../../resources/context'
+import { applyOperations, errorText } from '../../resources/operations'
+import { EMPTY_BOARD, getSource, MAX_CONTEXT_ITEMS, type Board, type CsvResource, type OperationResult, type SavedResource } from '../../resources/types'
+import { attachSavedResource } from '../../resources/workspace'
 import { buildMessages, sendMessage } from '../api'
 import { MAX_PROMPT_LENGTH, type ChatTurn, type Conversation } from '../types'
 
-interface LocalChat extends Conversation {
+interface ChatDraft {
   input: string
+  board: Board
+  references: string[]
+  pendingFiles: string[]
+}
+interface LocalChat extends Conversation, ChatDraft {
   turns: ChatTurn[]
 }
+const EMPTY_DRAFT: ChatDraft = { input: '', board: EMPTY_BOARD, references: [], pendingFiles: [] }
 
 export function useAssistant() {
   const [chats, setChats] = useState<LocalChat[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState<ChatDraft>(EMPTY_DRAFT)
   const controllers = useRef(new Map<string, AbortController>())
   const selected = chats.find(({ id }) => id === selectedId)
-  const input = selected?.input ?? draft
+  const current = selected ?? draft
   const last = selected?.turns.at(-1)
 
   useEffect(() => {
@@ -25,19 +35,29 @@ export function useAssistant() {
   }, [])
 
   const updateChat = (id: string, update: (chat: LocalChat) => LocalChat) => {
-    setChats(current => current.map(chat => chat.id === id ? update(chat) : chat))
+    setChats(chats => chats.map(chat => chat.id === id ? update(chat) : chat))
   }
 
-  const execute = async (chat: LocalChat, prompt: string, retry: boolean) => {
+  const updateDraft = (update: (draft: ChatDraft) => ChatDraft) => {
+    if (selected) updateChat(selected.id, chat => ({ ...chat, ...update(chat) }))
+    else setDraft(update)
+  }
+
+  const execute = async (chat: LocalChat, prompt: string, retry: boolean, turnId = crypto.randomUUID()) => {
     if (controllers.current.has(chat.id)) return
     const controller = new AbortController()
     controllers.current.set(chat.id, controller)
     const history = retry ? chat.turns.slice(0, -1) : chat.turns
+    const references = retry ? chat.turns.at(-1)?.referenceIds ?? [] : chat.references
     const turn: ChatTurn = {
-      id: crypto.randomUUID(), prompt, answer: '', status: 'responding', startedAt: Date.now(),
+      id: turnId, prompt, answer: '', status: 'responding', startedAt: Date.now(), referenceIds: references,
     }
-    const next = { ...chat, input: retry ? chat.input : '', turns: [...history, turn] }
-    setChats(current => [next, ...current.filter(({ id }) => id !== chat.id)])
+    const next = {
+      ...chat, title: chat.turns.length ? chat.title : prompt.slice(0, 80),
+      input: retry ? chat.input : '', references: retry ? chat.references : [], pendingFiles: retry ? chat.pendingFiles : [],
+      turns: [...history, turn],
+    }
+    setChats(chats => [next, ...chats.filter(({ id }) => id !== chat.id)])
     const updateTurn = (update: (turn: ChatTurn) => ChatTurn) => {
       if (controllers.current.get(chat.id) !== controller) return
       updateChat(chat.id, current => ({
@@ -45,17 +65,53 @@ export function useAssistant() {
         turns: current.turns.map(item => item.id === turn.id ? update(item) : item),
       }))
     }
+    let resourceFailure = references.length > 0
     try {
+      const items = retry ? Object.fromEntries(Object.entries(chat.board.items).filter(([id]) => !chat.pendingFiles.includes(id))) : chat.board.items
+      const context = buildResourceContext({ ...chat.board, items }, references)
+      let result: OperationResult | undefined
       await sendMessage(buildMessages(history, prompt), controller.signal, text => {
         updateTurn(item => ({ ...item, answer: item.answer + text }))
+      }, {
+        context,
+        onOperations: operations => {
+          resourceFailure = true
+          result = applyOperations(chat.board, operations, context.items.map(item => item.id))
+        },
       })
-      updateTurn(item => ({ ...item, status: 'complete', completedAt: Date.now() }))
+      controller.signal.throwIfAborted()
+      const output = result
+      const completedAt = Date.now()
+      if (output && controllers.current.get(chat.id) === controller) {
+        updateChat(chat.id, current => {
+          const stale = current.board.items !== chat.board.items
+          const pending = output.impacts.length > 0
+          const error = 'Resources changed while the Agent was responding. Retry to use the latest version.'
+          return {
+            ...current,
+            board: stale || pending ? current.board : output.board,
+            turns: current.turns.map(item => item.id !== turn.id ? item : {
+              ...item, completedAt, status: stale ? 'failed' : 'complete',
+              error: stale ? error : undefined, resourceFailure: stale,
+              resources: !stale && !pending ? { created: output.created, changes: output.changes } : undefined,
+              proposal: !stale && pending ? { basedOn: chat.board.items, result: output } : undefined,
+              resourceStatus: !stale && !pending && !output.created.length && !output.changes.length
+                ? 'Resources already match the requested settings.' : undefined,
+            }),
+          }
+        })
+      } else {
+        updateTurn(item => ({ ...item, status: 'complete', completedAt }))
+      }
     } catch (error) {
+      const completedAt = Date.now()
+      const stopped = controller.signal.aborted
       updateTurn(item => ({
         ...item,
-        status: controller.signal.aborted ? 'stopped' : 'failed',
-        error: controller.signal.aborted ? undefined : error instanceof Error ? error.message : 'The response could not be completed.',
-        completedAt: Date.now(),
+        status: stopped ? 'stopped' : 'failed',
+        error: stopped ? undefined : errorText(error),
+        resourceFailure: resourceFailure || (error instanceof Error && error.name === 'invalidResourceOperation'),
+        completedAt,
       }))
     } finally {
       if (controllers.current.get(chat.id) === controller) controllers.current.delete(chat.id)
@@ -63,38 +119,103 @@ export function useAssistant() {
   }
 
   const send = () => {
-    const prompt = input.trim()
+    const prompt = current.input.trim()
     if (!prompt || prompt.length > MAX_PROMPT_LENGTH) return
-    const chat = selected ?? { id: crypto.randomUUID(), title: prompt.slice(0, 80), input: '', turns: [] }
+    const chat = selected ?? { ...draft, id: crypto.randomUUID(), title: prompt.slice(0, 80), turns: [] }
+    if (controllers.current.has(chat.id)) return
     if (!selected) {
       setSelectedId(chat.id)
-      setDraft('')
+      setDraft(EMPTY_DRAFT)
     }
-    void execute(chat, prompt, false)
+    const turnId = crypto.randomUUID()
+    void execute(chat, prompt, false, turnId)
+    return { conversationId: chat.id, turnId }
   }
-  const respondingIds = chats.filter(chat => chat.turns.at(-1)?.status === 'responding').map(chat => chat.id)
+
   return {
     conversations: chats,
-    respondingIds,
+    respondingIds: chats.filter(chat => chat.turns.at(-1)?.status === 'responding').map(chat => chat.id),
     selectedId,
     turns: selected?.turns ?? [],
-    input,
+    input: current.input,
+    board: current.board,
+    references: current.references,
     last,
     busy: last?.status === 'responding',
-    setInput: (value: string) => selected
-      ? updateChat(selected.id, chat => ({ ...chat, input: value }))
-      : setDraft(value),
+    setInput: (input: string) => updateDraft(draft => ({ ...draft, input })),
+    setBoard: (board: Board) => updateDraft(draft => {
+      const bound = new Set(Object.values(board.items).map(resource => getSource(resource)?.id))
+      return { ...draft, board, pendingFiles: draft.pendingFiles.filter(id => !bound.has(id)) }
+    }),
+    addFiles: (files: CsvResource[]) => {
+      if (current.references.length + files.length > MAX_CONTEXT_ITEMS) throw new Error(`Reference up to ${MAX_CONTEXT_ITEMS} resources in one message.`)
+      updateDraft(draft => ({
+        ...draft,
+        board: {
+          ...draft.board,
+          items: { ...draft.board.items, ...Object.fromEntries(files.map(file => [file.id, file])) },
+          inputs: [...draft.board.inputs, ...files.map(file => file.id)],
+        },
+        references: [...draft.references, ...files.map(file => file.id)],
+        pendingFiles: [...draft.pendingFiles, ...files.map(file => file.id)],
+      }))
+    },
+    addReference: (id: string) => {
+      if (current.references.includes(id)) return
+      if (current.references.length >= MAX_CONTEXT_ITEMS) throw new Error(`Reference up to ${MAX_CONTEXT_ITEMS} resources in one message.`)
+      updateDraft(draft => ({ ...draft, references: draft.references.includes(id) ? draft.references : [...draft.references, id] }))
+    },
+    removeReference: (id: string) => updateDraft(draft => {
+      const references = draft.references.filter(item => item !== id)
+      if (!draft.pendingFiles.includes(id) || Object.values(draft.board.items).some(resource => getSource(resource)?.id === id)) {
+        return { ...draft, references }
+      }
+      const items = { ...draft.board.items }
+      const history = { ...draft.board.history }
+      delete items[id]
+      delete history[id]
+      return {
+        ...draft, references, pendingFiles: draft.pendingFiles.filter(item => item !== id),
+        board: { items, history, inputs: draft.board.inputs.filter(item => item !== id) },
+      }
+    }),
+    addSavedResource: (entry: SavedResource) => {
+      if (!draft.references.includes(entry.root)) {
+        if (draft.references.length >= MAX_CONTEXT_ITEMS) throw new Error(`Reference up to ${MAX_CONTEXT_ITEMS} resources in one message.`)
+        const board = attachSavedResource(draft.board, entry)
+        setDraft({ ...draft, board, references: [...draft.references, entry.root] })
+      }
+      setSelectedId(null)
+    },
+    decide: (turnId: string, apply: boolean) => {
+      if (!selected) return
+      updateChat(selected.id, chat => {
+        const proposal = chat.turns.find(turn => turn.id === turnId)?.proposal
+        if (!proposal) return chat
+        const accepted = apply && chat.board.items === proposal.basedOn
+        return {
+          ...chat,
+          board: accepted ? proposal.result.board : chat.board,
+          turns: chat.turns.map(turn => turn.id !== turnId ? turn : {
+            ...turn, proposal: undefined,
+            resources: accepted ? { created: proposal.result.created, changes: proposal.result.changes } : undefined,
+            resourceStatus: accepted ? 'Changes applied.' : apply
+              ? 'Resources changed since this proposal. Ask again to use the latest version.' : 'Changes dismissed.',
+          }),
+        }
+      })
+    },
     newChat: () => setSelectedId(null),
     open: setSelectedId,
     deleteConversation: (id: string) => {
       if (controllers.current.has(id)) return false
-      setChats(current => current.filter(chat => chat.id !== id))
+      setChats(chats => chats.filter(chat => chat.id !== id))
       setSelectedId(current => current === id ? null : current)
       return true
     },
     send,
     retry: () => {
-      if (selected && last?.status === 'stopped') {
+      if (selected && (last?.status === 'stopped' || last?.status === 'failed' && last.resourceFailure)) {
         void execute(selected, last.prompt, true)
       }
     },

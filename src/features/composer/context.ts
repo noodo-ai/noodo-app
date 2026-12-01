@@ -8,13 +8,14 @@ export interface TextRange {
 
 export const contextOptions = [
   { label: 'Add files', kind: 'file' },
-  ...examples.map(label => ({ label, kind: 'prompt' as const })),
+  ...examples.map(example => ({ ...example, kind: 'prompt' as const })),
 ] as const
 
-export type ContextOption = typeof contextOptions[number]
+export type ContextOption = typeof contextOptions[number] |
+  { label: string; kind: 'resource'; id: string; detail: string }
 
 export function getMention(value: string, caret: number): (TextRange & { query: string }) | null {
-  const match = /(?:^|\s)@([^@\s]*)$/u.exec(value.slice(0, caret))
+  const match = /(?:^|\s)@([^@\r\n]*)$/u.exec(value.slice(0, caret))
   return match ? { start: caret - match[1].length - 1, end: caret, query: match[1] } : null
 }
 

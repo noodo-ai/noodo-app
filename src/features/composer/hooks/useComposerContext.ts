@@ -1,9 +1,17 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { readCsv } from '../../resources/csv'
+import type { CsvResource } from '../../resources/types'
 import { MAX_PROMPT_LENGTH } from '../../assistant/types'
 import { contextOptions, getMention, readTextFiles, type ContextOption, type TextRange } from '../context'
 
 interface MenuState extends TextRange {
   query: string
+}
+
+interface FileTarget {
+  input: HTMLTextAreaElement
+  target: TextRange
+  value: string
 }
 
 export function useComposerContext(
@@ -12,16 +20,41 @@ export function useComposerContext(
   onChange: (value: string) => void,
   disabled: boolean,
   pickFiles: () => void,
+  resourceOptions: ContextOption[] = [],
+  onAddFiles?: (files: CsvResource[]) => void,
+  onReference?: (id: string) => void,
+  draftKey?: string | null,
 ) {
   const menuId = useId()
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [index, setIndex] = useState(0)
   const [fileStatus, setFileStatus] = useState('')
   const [reading, setReading] = useState(false)
-  const pendingFiles = useRef<{ input: HTMLTextAreaElement; target: TextRange; value: string } | null>(null)
+  const pendingFiles = useRef<FileTarget | null>(null)
+  const activeRead = useRef<FileTarget | null>(null)
   const caretRef = useRef<number | null>(null)
+  const addFilesToDraft = useRef(onAddFiles)
+  useLayoutEffect(() => {
+    addFilesToDraft.current = onAddFiles
+  }, [onAddFiles])
+  const [previousDraftKey, setPreviousDraftKey] = useState(draftKey)
+  if (previousDraftKey !== draftKey) {
+    setPreviousDraftKey(draftKey)
+    setMenu(null)
+    setIndex(0)
+    setFileStatus('')
+    setReading(false)
+  }
+  useLayoutEffect(() => () => {
+    // The textarea outlives its draft, so invalidate any outstanding file read on navigation.
+    pendingFiles.current = null
+    activeRead.current = null
+    caretRef.current = null
+  }, [draftKey])
   const open = !!menu && !disabled && !reading
-  const options = contextOptions.filter(option => option.label.toLowerCase().includes(menu?.query.toLowerCase() ?? ''))
+  const query = menu?.query.trim().toLowerCase() ?? ''
+  const options = [contextOptions[0], ...resourceOptions, ...contextOptions.slice(1)]
+    .filter(option => option.label.toLowerCase().includes(query))
   const close = () => setMenu(null)
 
   useLayoutEffect(() => {
@@ -31,7 +64,7 @@ export function useComposerContext(
   }, [inputRef, value])
 
   const change = (next: string, caret: number) => {
-    setMenu(getMention(next, caret))
+    setMenu(disabled ? null : getMention(next, caret))
     setIndex(0)
     if (fileStatus) setFileStatus('')
     onChange(next)
@@ -44,7 +77,7 @@ export function useComposerContext(
     setFileStatus('')
     input.focus()
   }
-  const insert = (input: HTMLTextAreaElement, target: TextRange, content: string, files = false) => {
+  const insert = (input: HTMLTextAreaElement, target: TextRange, content: string, files = false, beforeInsert?: () => void) => {
     const before = input.value.slice(0, target.start)
     const after = input.value.slice(target.end)
     const separator = files ? '\n\n' : ' '
@@ -55,6 +88,7 @@ export function useComposerContext(
       setFileStatus('This exceeds the message length limit.')
       return
     }
+    beforeInsert?.()
     const caret = before.length + prefix.length + content.length + suffix.length
     if (next === input.value) input.setSelectionRange(caret, caret)
     else caretRef.current = caret
@@ -68,29 +102,62 @@ export function useComposerContext(
     if (option.kind === 'file') {
       pendingFiles.current = { input, target: menu, value: input.value }
       pickFiles()
+    } else if (option.kind === 'resource') {
+      try {
+        onReference?.(option.id)
+        if (input.value[menu.start] === '@') removeMention(input, menu)
+        else input.focus()
+      } catch (error) {
+        setFileStatus(error instanceof Error ? error.message : 'The resource could not be referenced.')
+      }
     } else {
-      insert(input, menu, option.label)
+      insert(input, menu, option.prompt)
     }
   }
-  const addFiles = async (files: File[]) => {
-    const pending = pendingFiles.current
+  const removeMention = (input: HTMLTextAreaElement, range: TextRange) => {
+    const next = input.value.slice(0, range.start) + input.value.slice(range.end)
+    caretRef.current = range.start
+    input.focus()
+    onChange(next)
+  }
+  const addFiles = async (files: File[], dropped = false) => {
+    const input = inputRef.current
+    const pending = dropped && input ? {
+      input, value: input.value, target: { start: input.selectionStart, end: input.selectionEnd },
+    } : pendingFiles.current
     pendingFiles.current = null
-    if (!files.length || !pending) return
+    if (!files.length || !pending || disabled || activeRead.current) return
+    activeRead.current = pending
+    close()
+    setFileStatus('')
     setReading(true)
     try {
-      const text = await readTextFiles(files)
-      if (!pending.input.isConnected) return
+      const isCsv = (file: File) => !!onAddFiles && (/\.csv$/iu.test(file.name) || file.type === 'text/csv')
+      const [text, csv] = await Promise.all([
+        readTextFiles(files.filter(file => !isCsv(file))),
+        Promise.all(files.filter(isCsv).map(readCsv)),
+      ])
+      if (activeRead.current !== pending) return
       if (pending.input.value !== pending.value) {
         setFileStatus('The draft changed. Choose the files again.')
         return
       }
-      insert(pending.input, pending.target, text, true)
+      const attach = () => { if (csv.length) addFilesToDraft.current?.(csv) }
+      if (text) insert(pending.input, pending.target, text, true, attach)
+      else {
+        attach()
+        if (!dropped && pending.input.value[pending.target.start] === '@') removeMention(pending.input, pending.target)
+        else pending.input.focus()
+      }
     } catch (error) {
-      if (pending.input.isConnected) {
+      if (activeRead.current === pending) {
         setFileStatus(error instanceof TypeError ? 'Choose UTF-8 text files.' : error instanceof Error ? error.message : 'The files could not be read.')
       }
     } finally {
-      setReading(false)
+      if (activeRead.current === pending) {
+        activeRead.current = null
+        setReading(false)
+      }
     }
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
