@@ -60,7 +60,7 @@ export function Sidebar({
                 event.currentTarget.focus({ preventScroll: true })
                 onOpenAccount()
               }}>
-              <span className="avatar" aria-hidden="true">{username?.[0]?.toUpperCase() ?? 'U'}</span>
+              <span className="avatar" aria-hidden="true">{username?.[0]?.toUpperCase() ?? '?'}</span>
             </button>
           </div>
         </div>

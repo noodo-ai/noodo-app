@@ -37,7 +37,7 @@ When signed in, **User** displays your username and a **Sign out** action. Signi
 
 - Noodo reads UTF-8 CSVs up to 5 MB, 100,000 rows, 100 columns, and 500,000 cells. Headers must be non-empty and unique. Date inference recognizes ISO dates and timestamps, including SQL-style timestamps with a space separator. Dates are grouped in UTC and weeks start on Monday. Identifier fields and values with leading zeroes are inferred as text.
 - Tables support column selection, filters combined with AND, sorting, basic arithmetic, grouping, and common aggregations. Count rows includes every matching row. Count and count distinct ignore empty values. Arithmetic propagates empty values and division by zero gives an empty value. Bar and line charts support up to 500 points. Metric cards show a single total.
-- CSVs and calculations are evaluated in the browser. The model receives the task, conversation context, and a bounded catalog of resource names, schemas, statistics, and sample values. A request can explicitly reference up to 12 resources. Each account can store up to 32 MB of serialized chats, drafts, and resources. In Workspace, use **Import resources from this browser** to copy resources from earlier versions into the signed-in account.
+- CSVs and calculations are evaluated in the browser. The model receives the task, conversation context, and a bounded catalog of resource names, schemas, statistics, and sample values. A request can explicitly reference up to 12 resources. Each account can store up to 32 MB of serialized chats, drafts, and resources.
 
 ## Validation
 

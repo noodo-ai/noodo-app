@@ -12,12 +12,10 @@ const filters = [
   { value: 'csv', label: 'Data files' },
 ] as const satisfies { value: ResourceFilterKind; label: string }[]
 
-export function WorkspaceLibrary({ saved, ready, signedIn, onImport, importError, onOpen, onUse, onRemove }: {
+export function WorkspaceLibrary({ saved, ready, signedIn, onOpen, onUse, onRemove }: {
   saved: SavedResource[]
   ready: boolean
   signedIn: boolean
-  onImport?: () => void
-  importError?: string
   onOpen: (entry: SavedResource) => void
   onUse: (entry: SavedResource) => void
   onRemove: (root: string) => void
@@ -36,8 +34,6 @@ export function WorkspaceLibrary({ saved, ready, signedIn, onImport, importError
         {(ready || !signedIn) && <p className="resource-note">
           {ready ? 'Saved to your account.' : 'Sign in to access your saved resources.'}
         </p>}
-        {onImport && <button className="text-action" type="button" onClick={onImport}>Import resources from this browser</button>}
-        {importError && <p role="alert" className="resource-note">{importError}</p>}
         <div className="resource-library-filters">
           <input type="search" aria-label="Search saved resources" placeholder="Search resources" value={search}
             onChange={event => setSearch(event.target.value)} />

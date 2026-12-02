@@ -31,7 +31,7 @@ export default function App() {
   const account = useAccount()
   const sync = useAccountData(account.user?.username, account.requireSignIn)
   const chat = useAssistant(sync.data, sync.setData, account.user?.username, account.requireSignIn)
-  const resources = useResourceViews(chat.board, chat.selectedId, chat.setBoard, sync.data.saved, sync.setData)
+  const resources = useResourceViews(chat.board, chat.selectedId, chat.setBoard, sync.setData)
   const privateHidden = !!sync.owner && !sync.ready
   const loadingData = !!account.user && !sync.ready
   const resetChatViews = () => {
@@ -212,8 +212,6 @@ export default function App() {
           </section>
           {!agentVisible && (
             <WorkspaceLibrary saved={sync.ready ? sync.data.saved : []} ready={sync.ready} signedIn={!!account.user}
-              onImport={sync.ready && resources.hasLegacy ? resources.importLegacy : undefined}
-              importError={sync.ready ? resources.legacyError : undefined}
               onOpen={resources.openSaved} onUse={useSaved} onRemove={resources.removeSaved} />
           )}
           {panelAvailable && (

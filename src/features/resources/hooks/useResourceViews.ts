@@ -1,23 +1,15 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { createEvaluator } from '../evaluate'
 import { applyOperations, changeResource, errorText, type ManualChange } from '../operations'
-import { loadBrowserWorkspace, openSavedResource, snapshotResource } from '../workspace'
+import { openSavedResource, snapshotResource } from '../workspace'
 import type { AccountData } from '../../account/data'
 import type { Board, SavedResource } from '../types'
 import type { ReplayRequest } from '../components/ReplayForm'
 
 export function useResourceViews(
   board: Board, chatId: string | null, setBoard: (board: Board) => void,
-  saved: SavedResource[], setData: Dispatch<SetStateAction<AccountData>>,
+  setData: Dispatch<SetStateAction<AccountData>>,
 ) {
-  const [legacy] = useState(loadBrowserWorkspace)
-  const hasLegacy = legacy.saved.some(entry => !saved.some(item => item.root === entry.root))
-  const importLegacy = () => {
-    setData(current => ({
-      ...current,
-      saved: [...current.saved, ...legacy.saved.filter(entry => !current.saved.some(item => item.root === entry.root))],
-    }))
-  }
   const [panelSelections, setPanelSelections] = useState<Record<string, string>>({})
   const [expanded, setExpanded] = useState<string>()
   const [savedPreview, setSavedPreview] = useState<{ entry: SavedResource; id: string }>()
@@ -51,7 +43,7 @@ export function useResourceViews(
   const savedBoard = savedPreview ? openSavedResource(savedPreview.entry) : undefined
   const savedEvaluator = useMemo(() => savedPreview ? createEvaluator(savedPreview.entry.items) : undefined, [savedPreview])
   return {
-    hasLegacy, importLegacy, legacyError: legacy.error, evaluator, selected: board.items[panelSelections[key]], select,
+    evaluator, selected: board.items[panelSelections[key]], select,
     expanded: expanded ? board.items[expanded] : undefined,
     expand: setExpanded,
     leaveDraft: (newId: string) => setPanelSelections(selections => {

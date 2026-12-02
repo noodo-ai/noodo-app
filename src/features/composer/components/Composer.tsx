@@ -1,4 +1,4 @@
-import { ArrowUp, Plus, SquarePause } from 'lucide-react'
+import { ArrowUp, Plus, Square } from 'lucide-react'
 import { useRef, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useComposerShortcut } from '../hooks/useComposerShortcut'
@@ -119,7 +119,7 @@ export function Composer({
             event.preventDefault()
             onCancel?.()
           }} aria-label="Stop response">
-            <SquarePause size={16} strokeWidth={1.8} aria-hidden="true" />
+            <Square size={14} fill="currentColor" stroke="none" aria-hidden="true" />
           </button>
         ) : (
           <button className="send-button" disabled={!canSend} aria-label="Send task" type="submit">
