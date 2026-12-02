@@ -9,7 +9,7 @@ afterEach(cleanup)
 const sidebarProps: SidebarProps = {
   theme: 'dark', onToggleTheme: () => {},
   activePage: 'agent', onSelectPage: () => {},
-  expanded: true,
+  expanded: true, accountOpen: false, onOpenAccount: () => {},
   onDeleteChat: () => true,
   onNewChat: () => {}, onOpenRecentChat: () => {}, chats: [], activeConversationId: null,
   isResizing: false, width: 240, onStartResize: () => {}, onResizeByKeyboard: () => {},
@@ -74,12 +74,12 @@ it('exposes only Agent and Workspace as primary destinations', () => {
 })
 
 
-it('keeps the User avatar clickable without opening a popover', () => {
-  render(<Sidebar {...sidebarProps} />)
+it('opens the account dialog from the User button', () => {
+  const onOpenAccount = vi.fn()
+  render(<Sidebar {...sidebarProps} onOpenAccount={onOpenAccount} />)
   const user = screen.getByRole('button', { name: 'User' })
   fireEvent.click(user)
-  expect(user.getAttribute('aria-expanded')).toBeNull()
-  expect(screen.queryByRole('menu')).toBeNull()
-  expect(screen.queryByText('Local session')).toBeNull()
+  expect(user.getAttribute('aria-haspopup')).toBe('dialog')
+  expect(onOpenAccount).toHaveBeenCalledOnce()
   expect(document.activeElement).toBe(user)
 })

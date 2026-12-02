@@ -5,6 +5,17 @@ export interface Conversation {
   title: string
 }
 
+export interface ChatDraft {
+  input: string
+  board: Board
+  references: string[]
+  pendingFiles: string[]
+}
+
+export interface LocalChat extends Conversation, ChatDraft {
+  turns: ChatTurn[]
+}
+
 export interface ChatTurn {
   id: string
   prompt: string
@@ -18,6 +29,7 @@ export interface ChatTurn {
   proposal?: { basedOn: Board['items']; result: OperationResult }
   resourceStatus?: string
   resourceFailure?: boolean
+  signInRequired?: boolean
 }
 
 export interface ChatMessage {

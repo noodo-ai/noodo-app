@@ -17,6 +17,7 @@ export interface ComposerProps {
   onSubmit: () => void
   draftKey?: string | null
   disabled?: boolean
+  submitDisabled?: boolean
   busy?: boolean
   onCancel?: () => void
   textareaRef?: RefObject<HTMLTextAreaElement | null>
@@ -37,6 +38,7 @@ export function Composer({
   onSubmit,
   draftKey,
   disabled = false,
+  submitDisabled = false,
   busy = false,
   onCancel,
   textareaRef,
@@ -58,7 +60,7 @@ export function Composer({
     resourceOptions, onAddFiles, onReference, draftKey)
   const activeDropSurface = useFileDrop(dropSurfaceRef ?? formRef,
     dropEnabled && !disabled && !busy && !context.reading, files => void context.addFiles(files, true))
-  const canSend = !!value.trim() && value.length <= MAX_PROMPT_LENGTH && !disabled && !busy && !context.reading
+  const canSend = !!value.trim() && value.length <= MAX_PROMPT_LENGTH && !disabled && !submitDisabled && !busy && !context.reading
   useComposerShortcut(inputRef, value, (next) => context.change(next, next.length), messagesRef)
   useAutosizeTextarea(inputRef, value)
   const submit = (event?: FormEvent) => {

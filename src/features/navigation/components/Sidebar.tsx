@@ -10,6 +10,9 @@ import { workspaceNavigation, type WorkspacePage } from '../../workspace/data'
 export interface SidebarProps {
   theme: Theme
   onToggleTheme: () => void
+  onOpenAccount: () => void
+  accountOpen: boolean
+  username?: string
   activePage: WorkspacePage
   onSelectPage: (page: WorkspacePage) => void
   expanded: boolean
@@ -29,7 +32,7 @@ export function Sidebar({
   expanded, onNewChat, onOpenRecentChat, onDeleteChat,
   respondingIds, chats, activeConversationId,
   isResizing, width, onStartResize, onResizeByKeyboard,
-  activePage, onSelectPage, theme, onToggleTheme,
+  activePage, onSelectPage, theme, onToggleTheme, onOpenAccount, accountOpen, username,
 }: SidebarProps) {
   return (
     <div className={`sidebar-region ${expanded ? 'expanded' : ''}`}>
@@ -52,8 +55,12 @@ export function Sidebar({
               {theme === 'dark' ? <Sun size={19} strokeWidth={1.65} aria-hidden="true" /> : <Moon size={19} strokeWidth={1.65} aria-hidden="true" />}
             </button>
             <button type="button" className="rail-button user-button" aria-label="User" title="User"
-              onClick={(event) => event.currentTarget.focus({ preventScroll: true })}>
-              <span className="avatar" aria-hidden="true">U</span>
+              aria-haspopup="dialog" aria-expanded={accountOpen}
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true })
+                onOpenAccount()
+              }}>
+              <span className="avatar" aria-hidden="true">{username?.[0]?.toUpperCase() ?? 'U'}</span>
             </button>
           </div>
         </div>

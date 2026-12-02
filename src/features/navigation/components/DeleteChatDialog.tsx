@@ -40,7 +40,7 @@ export function DeleteChatDialog({ chat, blocked, onConfirm, onClose }: DeleteCh
       }}
     >
       <h2 id="delete-chat-title">Delete chat?</h2>
-      <p id="delete-chat-description">Delete <strong>{chat.title}</strong> and its messages from this session?</p>
+      <p id="delete-chat-description">Delete <strong>{chat.title}</strong> and its messages from your account?</p>
       {blocked && <p className="scope-note" role="status">Wait for the response to finish before deleting this chat.</p>}
       <div className="delete-chat-actions">
         <button ref={cancelRef} type="button" onClick={onClose}>Cancel</button>

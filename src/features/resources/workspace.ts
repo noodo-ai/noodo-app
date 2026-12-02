@@ -4,7 +4,7 @@ import { EMPTY_BOARD, type Board, type SavedResource } from './types'
 
 const STORAGE_KEY = 'noodo.workspace.v1'
 
-export function loadWorkspace(): { saved: SavedResource[]; error?: string } {
+export function loadBrowserWorkspace(): { saved: SavedResource[]; error?: string } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return { saved: [] }
@@ -22,17 +22,8 @@ export function loadWorkspace(): { saved: SavedResource[]; error?: string } {
   }
 }
 
-export function saveResource(board: Board, root: string): SavedResource[] {
-  const current = loadWorkspace()
-  if (current.error) throw new Error(current.error)
-  const snapshot = resourceClosure(board.items, root)
-  const saved = [{ root, items: snapshot, savedAt: Date.now() }, ...current.saved.filter(entry => entry.root !== root)]
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
-  } catch {
-    throw new Error('This browser could not save the resource. Its storage may be full or unavailable.')
-  }
-  return saved
+export function snapshotResource(board: Board, root: string): SavedResource {
+  return { root, items: resourceClosure(board.items, root), savedAt: Date.now() }
 }
 
 export function openSavedResource(entry: SavedResource): Board {

@@ -1,26 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { buildResourceContext } from '../../resources/context'
 import { applyOperations, errorText } from '../../resources/operations'
-import { EMPTY_BOARD, getSource, MAX_CONTEXT_ITEMS, type Board, type CsvResource, type OperationResult, type SavedResource } from '../../resources/types'
+import { getSource, MAX_CONTEXT_ITEMS, type Board, type CsvResource, type OperationResult, type SavedResource } from '../../resources/types'
 import { attachSavedResource } from '../../resources/workspace'
-import { buildMessages, sendMessage } from '../api'
-import { MAX_PROMPT_LENGTH, type ChatTurn, type Conversation } from '../types'
+import { buildMessages, sendMessage, SignInRequiredError } from '../api'
+import { EMPTY_DRAFT, type AccountData } from '../../account/data'
+import { MAX_PROMPT_LENGTH, type ChatDraft, type ChatTurn, type LocalChat } from '../types'
 
-interface ChatDraft {
-  input: string
-  board: Board
-  references: string[]
-  pendingFiles: string[]
+export function canRetry(turn: ChatTurn | undefined): turn is ChatTurn {
+  return turn?.status === 'stopped' || (turn?.status === 'failed' && !!(turn.resourceFailure || turn.signInRequired))
 }
-interface LocalChat extends Conversation, ChatDraft {
-  turns: ChatTurn[]
-}
-const EMPTY_DRAFT: ChatDraft = { input: '', board: EMPTY_BOARD, references: [], pendingFiles: [] }
 
-export function useAssistant() {
-  const [chats, setChats] = useState<LocalChat[]>([])
+export function useAssistant(
+  { chats, draft }: AccountData,
+  setData: Dispatch<SetStateAction<AccountData>>,
+  username: string | undefined,
+  onSignInRequired: () => void,
+) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [draft, setDraft] = useState<ChatDraft>(EMPTY_DRAFT)
+  const setChats = (update: (chats: LocalChat[]) => LocalChat[]) =>
+    setData(current => ({ ...current, chats: update(current.chats) }))
+  const setDraft = (update: (draft: ChatDraft) => ChatDraft) =>
+    setData(current => ({ ...current, draft: update(current.draft) }))
   const controllers = useRef(new Map<string, AbortController>())
   const selected = chats.find(({ id }) => id === selectedId)
   const current = selected ?? draft
@@ -73,7 +74,7 @@ export function useAssistant() {
       await sendMessage(buildMessages(history, prompt), controller.signal, text => {
         updateTurn(item => ({ ...item, answer: item.answer + text }))
       }, {
-        context,
+        context, username,
         onOperations: operations => {
           resourceFailure = true
           result = applyOperations(chat.board, operations, context.items.map(item => item.id))
@@ -106,8 +107,11 @@ export function useAssistant() {
     } catch (error) {
       const completedAt = Date.now()
       const stopped = controller.signal.aborted
+      const signInRequired = !stopped && error instanceof SignInRequiredError
+      if (signInRequired) onSignInRequired()
       updateTurn(item => ({
         ...item,
+        signInRequired,
         status: stopped ? 'stopped' : 'failed',
         error: stopped ? undefined : errorText(error),
         resourceFailure: resourceFailure || (error instanceof Error && error.name === 'invalidResourceOperation'),
@@ -125,7 +129,7 @@ export function useAssistant() {
     if (controllers.current.has(chat.id)) return
     if (!selected) {
       setSelectedId(chat.id)
-      setDraft(EMPTY_DRAFT)
+      setDraft(() => EMPTY_DRAFT)
     }
     const turnId = crypto.randomUUID()
     void execute(chat, prompt, false, turnId)
@@ -183,7 +187,7 @@ export function useAssistant() {
       if (!draft.references.includes(entry.root)) {
         if (draft.references.length >= MAX_CONTEXT_ITEMS) throw new Error(`Reference up to ${MAX_CONTEXT_ITEMS} resources in one message.`)
         const board = attachSavedResource(draft.board, entry)
-        setDraft({ ...draft, board, references: [...draft.references, entry.root] })
+        setDraft(current => ({ ...current, board, references: [...current.references, entry.root] }))
       }
       setSelectedId(null)
     },
@@ -215,9 +219,24 @@ export function useAssistant() {
     },
     send,
     retry: () => {
-      if (selected && (last?.status === 'stopped' || last?.status === 'failed' && last.resourceFailure)) {
+      if (selected && canRetry(last)) {
         void execute(selected, last.prompt, true)
       }
+    },
+    stopAll: () => {
+      if (!controllers.current.size) return
+      for (const controller of controllers.current.values()) controller.abort()
+      controllers.current.clear()
+      const completedAt = Date.now()
+      setChats(chats => chats.map(chat => chat.turns.at(-1)?.status !== 'responding' ? chat : ({
+        ...chat,
+        turns: chat.turns.map(turn => turn.status === 'responding' ? { ...turn, status: 'stopped', completedAt } : turn),
+      })))
+    },
+    resetSession: () => {
+      for (const controller of controllers.current.values()) controller.abort()
+      controllers.current.clear()
+      setSelectedId(null)
     },
     cancel: () => {
       if (selected) controllers.current.get(selected.id)?.abort()

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ResourceIcon } from './ResourceResults'
 import { ResourceChoiceMenu } from './ResourceChoiceMenu'
 import { resourceLabel, type Resource, type SavedResource } from '../types'
@@ -12,12 +12,17 @@ const filters = [
   { value: 'csv', label: 'Data files' },
 ] as const satisfies { value: ResourceFilterKind; label: string }[]
 
-export function WorkspaceLibrary({ saved, error, onOpen, onUse }: {
+export function WorkspaceLibrary({ saved, ready, signedIn, onImport, importError, onOpen, onUse, onRemove }: {
   saved: SavedResource[]
-  error?: string
+  ready: boolean
+  signedIn: boolean
+  onImport?: () => void
+  importError?: string
   onOpen: (entry: SavedResource) => void
   onUse: (entry: SavedResource) => void
+  onRemove: (root: string) => void
 }) {
+  const heading = useRef<HTMLHeadingElement>(null)
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState<ResourceFilterKind>('all')
   const matches = saved.filter(entry => {
@@ -27,15 +32,18 @@ export function WorkspaceLibrary({ saved, error, onOpen, onUse }: {
   return (
     <section className="content-surface workspace-library" aria-labelledby="workspace-title">
       <div className="workspace-library-content">
-        <h1 id="workspace-title">Workspace</h1>
-        <p className="resource-note">Saved in this browser.</p>
+        <h1 id="workspace-title" ref={heading} tabIndex={-1}>Workspace</h1>
+        {(ready || !signedIn) && <p className="resource-note">
+          {ready ? 'Saved to your account.' : 'Sign in to access your saved resources.'}
+        </p>}
+        {onImport && <button className="text-action" type="button" onClick={onImport}>Import resources from this browser</button>}
+        {importError && <p role="alert" className="resource-note">{importError}</p>}
         <div className="resource-library-filters">
           <input type="search" aria-label="Search saved resources" placeholder="Search resources" value={search}
             onChange={event => setSearch(event.target.value)} />
           <ResourceChoiceMenu value={kind} options={filters} label="Filter saved resources" onChange={setKind} />
         </div>
-        {error && <p role="alert" className="resource-note">{error}</p>}
-        {!error && !matches.length && <p className="resource-note">{saved.length
+        {ready && !matches.length && <p className="resource-note">{saved.length
           ? 'No resources match your search.' : 'Save a table, chart, or data file from Agent to see it here.'}</p>}
         <ul className="resource-library-list">
           {matches.map(entry => {
@@ -48,6 +56,11 @@ export function WorkspaceLibrary({ saved, error, onOpen, onUse }: {
               <div className="resource-actions">
                 <button type="button" onClick={() => onOpen(entry)}>Open</button>
                 <button type="button" onClick={() => onUse(entry)}>Use in Agent</button>
+                <button type="button" aria-label={`Remove ${resource.name} from Workspace`} onClick={() => {
+                  if (!window.confirm(`Remove “${resource.name}” from Workspace?`)) return
+                  heading.current?.focus({ preventScroll: true })
+                  onRemove(entry.root)
+                }}>Remove</button>
               </div>
             </li>
           })}

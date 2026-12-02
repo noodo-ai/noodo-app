@@ -14,13 +14,13 @@ function stream(frames: string) {
 }
 afterEach(() => vi.unstubAllGlobals())
 
-it('posts context without credentials and decodes split UTF-8 characters, frames, and heartbeats', async () => {
+it('posts context with same-origin credentials and decodes split UTF-8 characters, frames, and heartbeats', async () => {
   stream(': heartbeat\n\nevent: message.delta\r\ndata: {"text":"你好"}\r\n\r\nevent: message.completed\ndata: {}\n\n')
   const onText = vi.fn()
   await sendMessage(messages, new AbortController().signal, onText)
   expect(onText).toHaveBeenCalledExactlyOnceWith('你好')
   expect(fetch).toHaveBeenCalledWith('/v1/chat', expect.objectContaining({
-    method: 'POST', credentials: 'omit', body: JSON.stringify({ messages }),
+    method: 'POST', credentials: 'same-origin', body: JSON.stringify({ messages }),
   }))
 })
 

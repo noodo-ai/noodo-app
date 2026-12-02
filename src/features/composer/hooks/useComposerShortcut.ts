@@ -16,6 +16,7 @@ export function useComposerShortcut(
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const input = inputRef.current
     if (!input || input.disabled || input.readOnly || input.closest('[inert], [hidden], [aria-hidden="true"]')) return
+    if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault()
       input.focus()
@@ -25,7 +26,7 @@ export function useComposerShortcut(
     const focused = document.activeElement
     if (focused && focused !== document.body && focused !== document.documentElement && focused !== messagesRef?.current) return
     const selection = window.getSelection()
-    if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') || (selection && !selection.isCollapsed)) return
+    if (selection && !selection.isCollapsed) return
     // Focus before the IME/dead-key sequence begins; let the browser insert composed text.
     if (event.key === 'Process' || event.key === 'Dead' || event.keyCode === 229) {
       input.focus()

@@ -15,9 +15,15 @@ Use a shared header with a brand action for New chat and left and right panel to
 
 New desktop sessions expand the content column. At widths up to 900px it overlays the content area and closes when an item is selected. Collapse hides only the content column. Retain content during the close animation and apply `aria-hidden` and `inert` immediately. Keep fixed content widths during reveals and preserve the 300ms layout transition. Update live drag width on animation frames and commit preferences on gesture completion. Anchor the resize handle to the moving grid boundary. Support keyboard resizing and double-click to reopen at minimum width. Avoid horizontal overflow. Agent shows the right-panel toggle and keeps its desktop panel preference when switching to Workspace. On compact screens, opening one overlay closes the other. Closed panels are inert.
 
+## Accounts
+
+The account feature owns session requests and dialogs. The app gates chat submission and retry on the current account. Keep drafts intact when opening sign-in, and keep authentication separate from submission. The service verifies the same-origin session cookie before accepting a chat. Recover from a rejected session by offering sign-in and an explicit retry.
+
+The account data hook owns loading and autosaving chat state and the saved Workspace library. Use the account data API with a session-bound owner and revision. Replay an unconfirmed write before submitting newer edits so a lost response can be recovered against the original revision. Keep version conflicts explicit and preserve the current tab’s unsaved state until the user chooses to discard it. Store conversation drafts separately from the New chat draft. Persist attachments and board versions with their conversation so saved messages and resource proposals can be reopened. Carry explicitly requested guest snapshots into the account on sign-in. Import legacy browser resources only through an explicit account action. Keep device preferences in browser storage.
+
 ## Chat and interaction
 
-Conversation selection and execution have separate lifecycles. Keep drafts, turns, and execution state scoped to their conversation. New chat is a separate page-lifetime draft until sent. Selection and navigation never submit or cancel a request. Abort streams on explicit cancellation or app unmount.
+Conversation selection and execution have separate lifecycles. Keep drafts, turns, and execution state scoped to their conversation. New chat is a separate draft until sent. Selection and navigation never submit or cancel a request. Abort streams on explicit cancellation or app unmount.
 
 Decode POST SSE across split UTF-8 and event boundaries. Require an explicit terminal completion event before treating streamed text as complete. Preserve partial output on failure or cancellation. Allow retry of the last manually stopped turn without clearing the next draft. Show send failures in the conversation and as a toast. Bound follow-up context at complete turn boundaries. For contract changes inspect the [service API documentation](../../noodo-service/README.md), producer, and tests.
 

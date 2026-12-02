@@ -1,5 +1,10 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { useAssistant } from '../features/assistant/hooks/useAssistant'
+import { flushSync } from 'react-dom'
+import { AccountDataNotice } from '../features/account/components/AccountDataNotice'
+import { useAccountData } from '../features/account/useAccountData'
+import { AccountDialog } from '../features/account/components/AccountDialog'
+import { useAccount } from '../features/account/useAccount'
+import { canRetry, useAssistant } from '../features/assistant/hooks/useAssistant'
 import { Composer } from '../features/composer/components/Composer'
 import { HomeHero } from '../features/composer/components/HomeHero'
 import { ConversationView } from '../features/conversation/components/ConversationView'
@@ -7,7 +12,7 @@ import type { ContextOption } from '../features/composer/context'
 import { ResourceDialog } from '../features/resources/components/ResourceDialog'
 import { WorkspaceLibrary } from '../features/resources/components/WorkspaceLibrary'
 import { useResourceViews } from '../features/resources/hooks/useResourceViews'
-import { resourceLabel, type SavedResource } from '../features/resources/types'
+import { EMPTY_BOARD, resourceLabel, type SavedResource } from '../features/resources/types'
 import { Sidebar } from '../features/navigation/components/Sidebar'
 import { RightPanel } from '../features/workspace-panel/components/RightPanel'
 import { MIN_PANEL_WIDTH } from '../features/workspace-panel/resize'
@@ -23,8 +28,17 @@ export default function App() {
   const shellRef = useRef<HTMLDivElement>(null)
   const workspaceRef = useRef<HTMLElement>(null)
   const { sidebar, panel } = useWorkspaceController()
-  const chat = useAssistant()
-  const resources = useResourceViews(chat.board, chat.selectedId, chat.setBoard)
+  const account = useAccount()
+  const sync = useAccountData(account.user?.username, account.requireSignIn)
+  const chat = useAssistant(sync.data, sync.setData, account.user?.username, account.requireSignIn)
+  const resources = useResourceViews(chat.board, chat.selectedId, chat.setBoard, sync.data.saved, sync.setData)
+  const privateHidden = !!sync.owner && !sync.ready
+  const loadingData = !!account.user && !sync.ready
+  const resetChatViews = () => {
+    chat.resetSession()
+    resources.resetChatViews()
+    setEnteringTurnId(undefined)
+  }
   const textarea = useRef<HTMLTextAreaElement>(null)
   const dropSurfaceRef = useRef<HTMLElement>(null)
   const messagesRef = useRef<HTMLDivElement>(null)
@@ -35,7 +49,8 @@ export default function App() {
   }, [focusRequest])
   const [activePage, setActivePage] = useState<WorkspacePage>('agent')
   const agentVisible = activePage === 'agent'
-  const panelVisible = agentVisible && panel.open
+  const panelAvailable = agentVisible && !privateHidden
+  const panelVisible = panelAvailable && panel.open
   const toggleSidebar = () => {
     if (!sidebar.expanded && window.innerWidth <= 900) panel.close()
     sidebar.toggle()
@@ -90,16 +105,24 @@ export default function App() {
     closeCompactSidebar()
     setFocusRequest(request => request + 1)
   }
-  const resourceActions = { preview: previewResource, reference: referenceResource, save: resources.save, busy: chat.busy }
+  const saveResource = (id: string) => {
+    if (resources.save(id, sync.ready) && !account.user) account.open()
+  }
+  const resourceActions = { preview: previewResource, reference: referenceResource, save: saveResource, busy: chat.busy }
   const resourceOptions: ContextOption[] = Object.values(chat.board.items).map(resource => ({
     id: resource.id, kind: 'resource', label: resource.name,
     detail: `${resourceLabel(resource)} · ${resource.id.slice(0, 5)}`,
   }))
-  const hasTurns = chat.turns.length > 0
+  const hasTurns = !privateHidden && chat.turns.length > 0
   const composerProps = {
-    value: chat.input,
+    value: privateHidden ? '' : chat.input,
     onChange: chat.setInput,
     onSubmit: () => {
+      if (!account.user) {
+        account.open()
+        return
+      }
+      if (!sync.ready) return
       const sent = chat.send()
       if (!sent) return
       setEnteringTurnId(sent.turnId)
@@ -107,9 +130,11 @@ export default function App() {
     },
     textareaRef: textarea,
     dropSurfaceRef,
-    dropEnabled: agentVisible,
+    disabled: privateHidden,
+    submitDisabled: loadingData,
+    dropEnabled: agentVisible && !privateHidden,
     resourceOptions,
-    references: chat.references.map(id => chat.board.items[id]).filter(Boolean),
+    references: privateHidden ? [] : chat.references.map(id => chat.board.items[id]).filter(Boolean),
     onAddFiles: chat.addFiles,
     onReference: chat.addReference,
     onRemoveReference: chat.removeReference,
@@ -125,13 +150,16 @@ export default function App() {
         onNewChat={newChat}
         onToggleSidebar={toggleSidebar}
         panelOpen={panelVisible}
-        showRightPanelControl={agentVisible}
+        showRightPanelControl={panelAvailable}
         onTogglePanel={togglePanel}
       />
       <div className="workspace-layout">
         <Sidebar
           theme={theme}
           onToggleTheme={toggleTheme}
+          onOpenAccount={account.open}
+          accountOpen={account.dialogOpen}
+          username={account.user?.username}
           activePage={activePage}
           onSelectPage={(page) => {
             if (page !== activePage) setEnteringTurnId(undefined)
@@ -148,9 +176,9 @@ export default function App() {
             closeCompactSidebar()
           }}
           onDeleteChat={chat.deleteConversation}
-          respondingIds={chat.respondingIds}
-          chats={chat.conversations}
-          activeConversationId={chat.selectedId}
+          respondingIds={privateHidden ? [] : chat.respondingIds}
+          chats={privateHidden ? [] : chat.conversations}
+          activeConversationId={privateHidden ? null : chat.selectedId}
           isResizing={sidebar.isResizing}
           width={sidebar.width}
           onStartResize={sidebar.startResizing}
@@ -162,24 +190,33 @@ export default function App() {
         />
         <main ref={workspaceRef} className={`workspace ${panelVisible ? 'right-panel-open' : ''}`}
           style={{ '--right-panel-width': `${panel.width}px` } as CSSProperties}>
-          <section ref={dropSurfaceRef} className="content-surface assistant-surface" aria-label="Agent" hidden={!agentVisible} inert={!agentVisible}>
+          <AccountDataNotice issue={account.user ? sync.issue : undefined} loading={loadingData}
+            dirty={sync.ready && sync.dirty} onSignIn={privateHidden && !account.user ? account.open : undefined} onRetry={() => {
+              if (sync.issue?.kind === 'conflict') resetChatViews()
+              sync.retry()
+            }} />
+          <section ref={dropSurfaceRef} className="content-surface assistant-surface" aria-label="Agent" hidden={!agentVisible || privateHidden} inert={!agentVisible || privateHidden}>
             {hasTurns ? (
               <ConversationView turns={chat.turns} visible={agentVisible} board={chat.board} evaluator={resources.evaluator}
                 resourceActions={resourceActions} onDecide={chat.decide} messagesRef={messagesRef}
                 enteringTurnId={enteringTurnId}
                 onEntranceEnd={id => setEnteringTurnId(current => current === id ? undefined : current)} />
-            ) : <HomeHero value={chat.input} onChange={chat.setInput} textareaRef={textarea} />}
+            ) : <HomeHero value={privateHidden ? '' : chat.input} onChange={chat.setInput} textareaRef={textarea} />}
             <div className="agent-composer">
-              {(chat.last?.status === 'stopped' || chat.last?.status === 'failed' && chat.last.resourceFailure) && (
-                <button className="text-action retry-response" type="button" onClick={chat.retry}>Retry response</button>
+              {!privateHidden && canRetry(chat.last) && (
+                <button className="text-action retry-response" type="button"
+                  onClick={sync.ready ? chat.retry : account.open}>Retry response</button>
               )}
-              <Composer draftKey={chat.selectedId} messagesRef={messagesRef} {...composerProps} />
+              <Composer draftKey={`${sync.scope}:${chat.selectedId ?? 'draft'}`} messagesRef={messagesRef} {...composerProps} />
             </div>
           </section>
           {!agentVisible && (
-            <WorkspaceLibrary {...resources.workspace} onOpen={resources.openSaved} onUse={useSaved} />
+            <WorkspaceLibrary saved={sync.ready ? sync.data.saved : []} ready={sync.ready} signedIn={!!account.user}
+              onImport={sync.ready && resources.hasLegacy ? resources.importLegacy : undefined}
+              importError={sync.ready ? resources.legacyError : undefined}
+              onOpen={resources.openSaved} onUse={useSaved} onRemove={resources.removeSaved} />
           )}
-          {agentVisible && (
+          {panelAvailable && (
             <ResizeHandle className={`panel-resizer ${panel.open ? '' : 'collapsed'}`}
               label="Resize right panel"
               value={panel.open ? panel.width : 0}
@@ -193,7 +230,8 @@ export default function App() {
             />
           )}
           <div className="right-panel-track">
-            <RightPanel open={panelVisible} conversationId={chat.selectedId} board={chat.board} evaluator={resources.evaluator} selected={resources.selected}
+            <RightPanel open={panelVisible} conversationId={privateHidden ? null : chat.selectedId} board={privateHidden ? EMPTY_BOARD : chat.board}
+              evaluator={resources.evaluator} selected={privateHidden ? undefined : resources.selected}
               resourceActions={resourceActions} onBack={() => resources.select('')}
               previewActions={{
                 onChange: resources.change, onReplay: resources.replay, onSource: resources.select,
@@ -202,21 +240,40 @@ export default function App() {
           </div>
         </main>
       </div>
-      {agentVisible && resources.expanded && (
+      {!privateHidden && agentVisible && resources.expanded && (
         <ResourceDialog board={chat.board} evaluator={resources.evaluator} resource={resources.expanded}
           actions={{ onChange: resources.change, onReplay: resources.replay, onSource: resources.expand }}
           onClose={() => resources.expand(undefined)} />
       )}
-      {!agentVisible && resources.savedResource && resources.savedBoard && resources.savedEvaluator && (
+      {sync.ready && !agentVisible && resources.savedResource && resources.savedBoard && resources.savedEvaluator && (
         <ResourceDialog board={resources.savedBoard} evaluator={resources.savedEvaluator} resource={resources.savedResource}
           actions={{ onSource: resources.chooseSavedSource }} onClose={resources.closeSaved} />
       )}
+      {account.dialogOpen && (
+        <AccountDialog user={account.user} checking={account.checking} onAuthenticate={async (mode, username, password) => {
+          const user = await account.authenticate(mode, username, password)
+          if (sync.owner && sync.owner !== user.username) {
+            resetChatViews()
+            sync.clear()
+          }
+        }}
+          canDiscardOnSignOut={sync.dirty && !!sync.issue}
+          onSignOut={async discardUnsaved => {
+            if (!discardUnsaved) {
+              if (chat.respondingIds.length) flushSync(chat.stopAll)
+              await sync.flush()
+            }
+            await account.signOut()
+            resetChatViews()
+            sync.clear()
+          }} onClose={account.close} />
+      )}
       <ToastRegion messages={[
-        ...chat.conversations.flatMap(conversation => {
+        ...(privateHidden ? [] : chat.conversations).flatMap(conversation => {
           const failed = conversation.turns.at(-1)
           return failed?.error ? [{ id: failed.id, message: failed.error }] : []
         }),
-        ...(resources.notice ? [resources.notice] : []),
+        ...(!privateHidden && resources.notice ? [resources.notice] : []),
       ]} />
     </div>
   )

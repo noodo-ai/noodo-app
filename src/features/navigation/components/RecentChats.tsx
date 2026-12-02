@@ -10,7 +10,9 @@ export interface RecentChatsProps {
   onOpenChat: (id: string) => void
 }
 export function RecentChats({ chats, activeConversationId, onOpenChat, onDeleteChat, respondingIds = [] }: RecentChatsProps) {
-  const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const deleteTarget = chats.find(chat => chat.id === deleteId)
+  if (deleteId && !deleteTarget) setDeleteId(null)
   if (!chats.length) return null
   return (
     <section className="recent-chats" aria-labelledby="recent-chats-heading">
@@ -37,7 +39,7 @@ export function RecentChats({ chats, activeConversationId, onOpenChat, onDeleteC
             aria-label={`Delete chat: ${chat.title}`}
             title={respondingIds.includes(chat.id) ? 'Wait for the response to finish' : 'Delete chat'}
             disabled={respondingIds.includes(chat.id)}
-            onClick={() => setDeleteTarget(chat)}
+            onClick={() => setDeleteId(chat.id)}
           >
             <X size={14} strokeWidth={1.65} />
           </button>
@@ -48,7 +50,7 @@ export function RecentChats({ chats, activeConversationId, onOpenChat, onDeleteC
           chat={deleteTarget}
           blocked={respondingIds.includes(deleteTarget.id)}
           onConfirm={onDeleteChat}
-          onClose={() => setDeleteTarget(null)}
+          onClose={() => setDeleteId(null)}
         />
       )}
     </section>

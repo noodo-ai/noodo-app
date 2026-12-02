@@ -27,19 +27,29 @@ function hasMessage(value: unknown): value is { message: string } {
     'message' in value && typeof value.message === 'string'
 }
 
+export class SignInRequiredError extends Error {
+  constructor() {
+    super('Sign in to retry this message.')
+  }
+}
+
 export async function sendMessage(
   messages: ChatMessage[],
   signal: AbortSignal,
   onText: (text: string) => void,
-  resources?: { context: ResourceContext; onOperations: (operations: Operation[]) => void },
+  resources?: { username?: string; context: ResourceContext; onOperations: (operations: Operation[]) => void },
 ): Promise<void> {
   const response = await fetch('/v1/chat', {
     method: 'POST',
-    credentials: 'omit',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json', Accept: 'text/event-stream',
+      ...(resources?.username && { 'X-Noodo-Account': resources.username }),
+    },
     body: JSON.stringify({ messages, resourceContext: resources?.context }),
     signal,
   })
+  if (response.status === 401) throw new SignInRequiredError()
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: unknown } | null
     throw new Error(hasMessage(body?.error) ? body.error.message : 'The chat service could not process the request.')

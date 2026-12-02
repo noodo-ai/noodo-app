@@ -1,0 +1,92 @@
+.account-dialog {
+  width: min(400px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+}
+.account-dialog::backdrop { background: rgb(0 0 0 / .54); }
+.account-dialog-content { padding: 24px; }
+.account-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.account-dialog-header h2 { margin: 0; color: var(--text-strong); font-size: 21px; font-weight: 600; }
+.account-status { color: var(--text-muted); font-size: 13px; }
+.account-form fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.account-form :is(label, .account-field) { display: grid; gap: 6px; color: var(--text); font-size: 13px; }
+.account-field-error { margin: 0; color: var(--text-strong); font-size: 12px; line-height: 1.4; }
+.account-form input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-item);
+  background: var(--composer-background);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 16px;
+}
+.account-form input[aria-invalid="true"] { border-color: var(--text-muted); }
+.account-action {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-item);
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.account-action:hover { background: var(--hover); }
+.account-action-primary { background: var(--send-active-background); color: var(--send-active-text); }
+.account-action-primary:hover { background: var(--send-hover-background); }
+.account-dialog :is(input, button):focus-visible { outline: 1px solid var(--text-muted); outline-offset: 2px; }
+.account-dialog button:disabled { opacity: .6; cursor: default; }
+.account-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 12px 0 0; color: var(--text-muted); font-size: 13px; }
+.account-switch button {
+  padding: 2px 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: light-dark(#000, #fff);
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.account-switch button:enabled:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+.account-profile { display: grid; gap: 14px; }
+.account-profile dl { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-item); }
+.account-profile dt { color: var(--text-muted); font-size: 12px; }
+.account-profile dd { margin: 5px 0 0; color: var(--text-strong); font-size: 15px; overflow-wrap: anywhere; }
+.account-error { margin: 0; color: var(--text-strong); font-size: 13px; line-height: 1.5; }
+
+.account-data-notice {
+  position: absolute;
+  z-index: 10;
+  inset: 12px auto auto 12px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-item);
+  background: var(--raised);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.account-data-notice p { margin: 0; color: var(--text); }
+.account-data-notice:has(button) { z-index: 46; }
+.account-data-notice .text-action { margin-top: 3px; min-height: 32px; }
