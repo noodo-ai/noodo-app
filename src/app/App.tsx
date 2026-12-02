@@ -130,9 +130,9 @@ export default function App() {
     },
     textareaRef: textarea,
     dropSurfaceRef,
-    disabled: privateHidden,
+    disabled: privateHidden || !sync.draftsReady,
     submitDisabled: loadingData,
-    dropEnabled: agentVisible && !privateHidden,
+    dropEnabled: agentVisible && !privateHidden && sync.draftsReady,
     resourceOptions,
     references: privateHidden ? [] : chat.references.map(id => chat.board.items[id]).filter(Boolean),
     onAddFiles: chat.addFiles,
@@ -191,7 +191,7 @@ export default function App() {
         <main ref={workspaceRef} className={`workspace ${panelVisible ? 'right-panel-open' : ''}`}
           style={{ '--right-panel-width': `${panel.width}px` } as CSSProperties}>
           <AccountDataNotice issue={account.user ? sync.issue : undefined} loading={loadingData}
-            dirty={sync.ready && sync.dirty} onSignIn={privateHidden && !account.user ? account.open : undefined} onRetry={() => {
+            onSignIn={privateHidden && !account.user ? account.open : undefined} onRetry={() => {
               if (sync.issue?.kind === 'conflict') resetChatViews()
               sync.retry()
             }} />
@@ -232,7 +232,7 @@ export default function App() {
               evaluator={resources.evaluator} selected={privateHidden ? undefined : resources.selected}
               resourceActions={resourceActions} onBack={() => resources.select('')}
               previewActions={{
-                onChange: resources.change, onReplay: resources.replay, onSource: resources.select,
+                onChange: resources.change, onSource: resources.select,
                 onExpand: () => resources.expand(resources.selected?.id),
               }} />
           </div>
@@ -240,7 +240,7 @@ export default function App() {
       </div>
       {!privateHidden && agentVisible && resources.expanded && (
         <ResourceDialog board={chat.board} evaluator={resources.evaluator} resource={resources.expanded}
-          actions={{ onChange: resources.change, onReplay: resources.replay, onSource: resources.expand }}
+          actions={{ onChange: resources.change, onSource: resources.expand }}
           onClose={() => resources.expand(undefined)} />
       )}
       {sync.ready && !agentVisible && resources.savedResource && resources.savedBoard && resources.savedEvaluator && (

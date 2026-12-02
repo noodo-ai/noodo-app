@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ChartData } from '../evaluate'
 import type { ChartQuery } from '../types'
 
@@ -11,26 +12,45 @@ export function chartNumber(value: number | null, format: ChartQuery['format']):
   }).format(value)
 }
 
-export function ChartView({ data, query, title, mini = false, expanded = false }: {
+interface ChartViewProps {
   data: ChartData
   query: ChartQuery
   title: string
   mini?: boolean
   expanded?: boolean
-}) {
+}
+
+export function ChartView({ data, query, title, mini, expanded }: ChartViewProps) {
   const { points } = data
   if (query.type === 'metric') {
     return <div className="resource-metric" aria-label={title}>{chartNumber(points[0]?.value ?? null, query.format)}</div>
   }
   if (!points.some(point => point.value !== null)) return <p className="resource-note">No values to plot.</p>
 
-  const minimumPlotWidth = (expanded ? 8 : 4) * points.length + 110
-  const width = mini ? 280 : Math.max(400, minimumPlotWidth)
-  const height = mini ? 58 : 225
+  return <ChartPlot data={data} query={query} title={title} mini={mini} expanded={expanded} />
+}
+
+function ChartPlot({ data: { points }, query, title, mini = false, expanded = false }: ChartViewProps) {
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const [viewportWidth, setViewportWidth] = useState(0)
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const measure = () => setViewportWidth(viewport.clientWidth)
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
+    observer?.observe(viewport)
+    return () => observer?.disconnect()
+  }, [mini])
+
+  const height = mini ? 58 : expanded ? 280 : 205
   const xStart = mini ? 4 : 66
+  const xEnd = mini ? 4 : 18
   const yStart = mini ? 5 : 14
-  const plotWidth = width - xStart - (mini ? 4 : 18)
-  const plotHeight = height - yStart - (mini ? 4 : 30)
+  const minPointWidth = 80
+  const width = mini ? 280 : Math.max(viewportWidth, xStart + xEnd + minPointWidth * points.length)
+  const plotWidth = width - xStart - xEnd
+  const plotHeight = height - yStart - (mini ? 4 : 10)
   const values = points.map(point => point.value).filter((value): value is number => value !== null)
   const low = Math.min(0, ...values)
   const high = Math.max(0, ...values)
@@ -47,20 +67,16 @@ export function ChartView({ data, query, title, mini = false, expanded = false }
   }, [[]])
 
   return (
-    <div className={`resource-chart ${expanded ? 'resource-chart-expanded' : ''}`}>
-      <svg viewBox={`0 0 ${width} ${height}`} role={mini ? undefined : 'img'}
-        aria-hidden={mini || undefined} aria-label={mini ? undefined : title}
-        style={expanded && minimumPlotWidth > 400 ? { minWidth: minimumPlotWidth } : undefined}>
+    <div ref={mini ? undefined : viewportRef}
+      className={`resource-chart${mini ? ' resource-chart-mini' : ''}${expanded ? ' resource-chart-expanded' : ''}`}
+      role={mini ? undefined : 'region'} tabIndex={mini ? undefined : 0}
+      aria-label={mini ? undefined : `${title} chart`}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}
+        role={mini ? undefined : 'img'} aria-hidden={mini || undefined} aria-label={mini ? undefined : title}>
         {!mini && ticks.map(tick => <g key={tick}>
-          <line className="chart-axis" x1={xStart} x2={width - 12} y1={y(tick)} y2={y(tick)} />
+          <line className="chart-axis" x1={xStart} x2={width - xEnd} y1={y(tick)} y2={y(tick)} />
           <text className="chart-label" x={xStart - 6} y={y(tick) + 4} textAnchor="end">{chartNumber(tick, query.format)}</text>
         </g>)}
-        {!mini && points.map((point, index) => {
-          if (index % Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor(plotWidth / 86)))) !== 0) return null
-          const label = String(point.label ?? 'Empty')
-          return <text key={index} className="chart-label" x={x(index)} y={height - 8}
-            textAnchor={index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle'}>{label.length > 13 ? label.slice(0, 12) + '…' : label}</text>
-        })}
         {query.type === 'bar' ? points.map(({ label, value }, index) => value === null ? null :
           <rect key={index} fill={color} x={x(index) - Math.min(24, step * 0.33)} width={Math.min(48, step * 0.66)}
             y={Math.min(y(0), y(value))} height={Math.max(1, Math.abs(y(value) - y(0)))} rx={1}>
@@ -75,6 +91,13 @@ export function ChartView({ data, query, title, mini = false, expanded = false }
           </circle>)}
         </g>)}
       </svg>
+      {!mini && <div className="chart-x-axis"
+        style={{ width, paddingInline: `${xStart}px ${xEnd}px`, gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
+        {points.map((point, index) => {
+          const label = String(point.label ?? 'Empty')
+          return <span key={index} title={label}>{label}</span>
+        })}
+      </div>}
     </div>
   )
 }

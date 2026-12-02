@@ -3,8 +3,8 @@ import { useRef, useState } from 'react'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { HomeHero } from './HomeHero'
 import { examples } from '../data'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Composer } from './Composer'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Composer, type ComposerProps } from './Composer'
 
 beforeEach(() => {
   vi.spyOn(document, 'hasFocus').mockReturnValue(true)
@@ -130,4 +130,56 @@ it('adds selected text files to the draft through the context menu', async () =>
   })
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } })
   await waitFor(() => expect(input.value).toBe('File: "notes.txt"\nHello from a file.'))
+})
+
+function SearchDraft({ onSubmit, onReference }: Pick<ComposerProps, 'onSubmit' | 'onReference'>) {
+  const [value, setValue] = useState('Before draft after')
+  return <Composer value={value} onChange={setValue} onSubmit={onSubmit} onReference={onReference}
+    resourceOptions={[
+      { kind: 'resource', id: 'sales', label: 'sales.csv', detail: 'CSV' },
+      { kind: 'resource', id: 'costs', label: 'costs.csv', detail: 'CSV' },
+    ]} />
+}
+
+it('filters quick starts without changing or submitting the draft and inserts at the original selection', () => {
+  const onSubmit = vi.fn()
+  render(<SearchDraft onSubmit={onSubmit} />)
+  const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Task input' })
+  const toggle = screen.getByRole('button', { name: 'Add files and more' })
+  input.setSelectionRange(7, 12)
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  expect(within(screen.getByRole('group', { name: 'Quick start' })).getAllByRole('option')).toHaveLength(4)
+  expect(input.value).toBe('')
+  fireEvent.change(input, { target: { value: 'no results expected' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send task' }).disabled).toBe(true)
+  fireEvent.click(toggle)
+  expect(input.value).toBe('Before draft after')
+  expect([input.selectionStart, input.selectionEnd]).toEqual([7, 12])
+
+  fireEvent.click(toggle)
+  fireEvent.change(input, { target: { value: 'trend' } })
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Chart a trend'])
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(input.value).toBe(`Before ${examples[2].prompt} after`)
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+})
+
+it('filters current chat resources directly and keeps the draft when referencing a result', () => {
+  const onReference = vi.fn()
+  render(<SearchDraft onSubmit={vi.fn()} onReference={onReference} />)
+  const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Task input' })
+  fireEvent.click(screen.getByRole('button', { name: 'Add files and more' }))
+  const add = screen.getByRole('group', { name: 'Add' })
+  expect(within(add).getByRole('option', { name: 'Add files' })).toBeTruthy()
+  expect(within(add).queryByRole('option', { name: 'Search files' })).toBeNull()
+  fireEvent.change(input, { target: { value: 'sales' } })
+  expect(screen.queryByRole('group', { name: 'Quick start' })).toBeNull()
+  expect(screen.getAllByRole('option')).toHaveLength(1)
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onReference).toHaveBeenCalledWith('sales')
+  expect(input.value).toBe('Before draft after')
+  expect(document.activeElement).toBe(input)
 })

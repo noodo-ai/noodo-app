@@ -57,11 +57,13 @@
 .assistant-message strong { display: block; padding-top: 5px; font-size: 14px; font-weight: 560; }
 .assistant-message p { margin: 8px 0 14px; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
 
-.composer-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.composer-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; transition: var(--theme-transition); }
 .composer-tool:hover:not(:disabled), .composer-tool[aria-expanded="true"] { background: var(--hover); color: var(--text-strong); }
+.composer-tool[aria-pressed="true"] { background: var(--send-background); color: var(--text-strong); }
 .composer-tool:focus-visible { outline: 1px solid var(--text-muted); outline-offset: 2px; }
 .composer-tool:disabled { opacity: .4; }
 .composer-context-menu {
+  --context-inset: 12px;
   position: absolute;
   z-index: 5;
   inset-inline: -1px;
@@ -73,12 +75,19 @@
   border-radius: var(--radius-item);
   background: color-mix(in srgb, var(--composer-background), var(--raised));
   box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  transition: var(--theme-transition);
 }
-.composer-context-option { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 7px 9px; border-radius: 8px; color: var(--text-muted); font-size: 13px; line-height: 1.45; cursor: pointer; }
+.composer-context-group + .composer-context-group { margin-top: 4px; }
+.composer-context-heading { padding: 3px var(--context-inset); color: var(--text-faint); font-size: 11px; line-height: 1.4; }
+.composer-context-option { display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 4px var(--context-inset); border-radius: 8px; color: var(--text-muted); font-size: 13px; line-height: 1.35; cursor: pointer; transition: var(--theme-transition); }
 .composer-context-option[aria-selected="true"] { background: var(--hover); color: var(--text-strong); }
 .composer-context-option svg { flex: 0 0 auto; }
+.composer-context-option-text { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.composer-context-option-text > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-context-option-text small { flex: 0 0 auto; max-width: 50%; color: var(--text-faint); font-size: 11px; }
 .composer-context-empty, .composer-context-status { margin: 0; padding: 8px 9px; color: var(--text-muted); font-size: 12px; }
 .composer-context-status { padding: 0 16px 4px; }
 @media (pointer: coarse) {
   .composer-tool { width: 36px; height: 36px; }
+  .composer-context-option { min-height: 36px; }
 }

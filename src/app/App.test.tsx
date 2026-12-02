@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
-import type { StoredAccountData } from '../features/account/data'
+import type { ReadableAccountData } from '../features/account/data'
 import { sendMessage, SignInRequiredError } from '../features/assistant/api'
 
 vi.mock('../features/assistant/api', async importOriginal => ({
@@ -422,32 +422,75 @@ it('can retry a message rejected by an expired session after signing in again', 
   expect(await screen.findByText('Retried')).toBeTruthy()
 })
 
-it('restores chats and scoped drafts, then syncs edited drafts with the loaded revision', async () => {
+it('keeps migrated drafts and unsent CSVs in the browser until sending', async () => {
   const board = { items: {}, history: {}, inputs: [] }
   const draft = { input: 'New chat draft', board, references: [], pendingFiles: [] }
-  const snapshot: StoredAccountData = {
+  let snapshot: ReadableAccountData = {
     version: 1, draft, saved: [],
     chats: [{
       ...draft, id: 'saved-chat', title: 'Saved chat', input: 'Saved follow-up',
       turns: [{ id: 'saved-turn', prompt: 'Old question', answer: 'Partial reply', startedAt: 10, status: 'responding' }],
     }],
   }
-  fetchData.mockImplementationOnce(async () => Response.json({ revision: 3, data: snapshot }))
+  let revision = 3
+  fetchData.mockImplementation(async (_url: string, options: RequestInit) => {
+    if (options.method !== 'PUT') return Response.json({ revision, data: snapshot })
+    const body = JSON.parse(String(options.body))
+    snapshot = body.data
+    revision = body.revision + 1
+    return Response.json({ revision })
+  })
   await renderApp()
   expect(input().value).toBe('New chat draft')
+  write('Local new chat draft')
   select('Saved chat')
   expect(screen.getByText('Partial reply')).toBeTruthy()
   expect(screen.getByText('Response stopped.')).toBeTruthy()
   expect(input().value).toBe('Saved follow-up')
   write('Updated follow-up')
+  const bytes = new TextEncoder().encode('Column\nValue\n')
+  const file = Object.assign(new File([bytes], 'local.csv', { type: 'text/csv' }), {
+    arrayBuffer: async () => bytes.buffer,
+  })
+  fireEvent.drop(screen.getByRole('region', { name: 'Agent' }), {
+    dataTransfer: { types: ['Files'], files: [file] },
+  })
+  await screen.findByRole('button', { name: 'Remove local.csv' })
+  await act(async () => { fireEvent(window, new Event('pagehide')) })
+  expect(fetchData.mock.calls.some(([, options]) => options.method === 'PUT')).toBe(false)
+  expect(screen.queryByText('Saving changes…')).toBeNull()
+  cleanup()
+  await renderApp()
+  expect(input().value).toBe('Local new chat draft')
+  select('Saved chat')
+  expect(input().value).toBe('Updated follow-up')
+  await screen.findByRole('button', { name: 'Remove local.csv' })
+  vi.mocked(sendMessage).mockImplementationOnce(async (_messages, _signal, onText) => onText('Sent reply'))
+  select('Send task')
+  await screen.findByText('Sent reply')
+  await act(async () => { fireEvent(window, new Event('pagehide')) })
   await waitFor(() => {
     const put = fetchData.mock.calls.find(([, options]) => options.method === 'PUT')
     expect(put).toBeDefined()
     expect(put?.[1].headers['X-Noodo-Account']).toBe('ExistingUser')
     expect(JSON.parse(put?.[1].body)).toMatchObject({
-      revision: 3, data: { draft: { input: 'New chat draft' }, chats: [{ input: 'Updated follow-up' }] },
+      revision: 3, data: {
+        chats: [{ turns: [{ prompt: 'Old question' }, { prompt: 'Updated follow-up' }],
+          board: { items: expect.any(Object) },
+        }],
+      },
     })
+    const { data: synced } = JSON.parse(put?.[1].body)
+    expect(Object.keys(synced).sort()).toEqual(['chats', 'saved', 'version'])
+    expect(Object.keys(synced.chats[0]).sort()).toEqual(['board', 'id', 'title', 'turns'])
+    expect(Object.values(synced.chats[0].board.items)).toMatchObject([{ name: 'local.csv' }])
   })
+  cleanup()
+  await renderApp()
+  expect(input().value).toBe('Local new chat draft')
+  select('Saved chat')
+  expect(input().value).toBe('')
+  expect(await screen.findByText('Sent reply')).toBeTruthy()
 })
 
 it('replays an unconfirmed snapshot before saving newer edits', async () => {
@@ -463,16 +506,24 @@ it('replays an unconfirmed snapshot before saving newer edits', async () => {
     if (revision === 0 && body !== firstBody) return Response.json({}, { status: 409 })
     return Response.json({ revision: revision + 1 })
   })
+  vi.mocked(sendMessage)
+    .mockImplementationOnce(async (_messages, _signal, onText) => onText('First answer'))
+    .mockImplementationOnce(async (_messages, _signal, onText) => onText('Second answer'))
   await renderApp()
-  write('First edit')
+  write('First message')
+  select('Send task')
+  await screen.findByText('First answer')
   await screen.findByText('Account data could not be saved.')
-  write('Second edit')
+  write('Second message')
+  select('Send task')
+  await screen.findByText('Second answer')
   select('Retry saving')
   await waitFor(() => {
     const writes = fetchData.mock.calls.filter(([, options]) => options.method === 'PUT')
     expect(writes.map(([, options]) => JSON.parse(options.body).revision)).toEqual([0, 0, 1])
     expect(writes[1][1].body).toBe(firstBody)
-    expect(JSON.parse(writes[2][1].body).data.draft.input).toBe('Second edit')
+    expect(JSON.parse(writes[2][1].body).data.chats[0].turns.map((turn: { prompt: string }) => turn.prompt))
+      .toEqual(['First message', 'Second message'])
     expect(screen.queryByText('Saving changes…')).toBeNull()
   })
 })
@@ -566,11 +617,16 @@ it('hides Resources during account recovery and does not reopen a previous accou
     const username = new Headers(options.headers).get('X-Noodo-Account')
     return Response.json({ revision: 1, data: snapshot(username === 'ExistingUser' ? 'First account title' : 'Second account title') })
   })
+  vi.mocked(sendMessage).mockImplementationOnce(async (_messages, _signal, onText) => onText('Acknowledged'))
   await renderApp()
   select('Open right panel')
   const workspace = screen.getByRole('main')
   expect(workspace.classList.contains('right-panel-open')).toBe(true)
-  write('Unsaved')
+  write('Unsaved message')
+  select('Send task')
+  await screen.findByText('Acknowledged')
+  write('Keep this private draft')
+  select('Start a new chat')
   select('Delete chat: First account title')
   expect(screen.getByRole('dialog', { name: 'Delete chat?' })).toBeTruthy()
   const dialog = await screen.findByRole('dialog', { name: 'Sign in' })
@@ -582,6 +638,7 @@ it('hides Resources during account recovery and does not reopen a previous accou
   fetchAccount.mockImplementationOnce(async () => sessionResponse('OtherUser'))
   select('Sign in')
   await screen.findByRole('button', { name: 'Second account title' })
+  expect(input().value).toBe('')
   expect(screen.queryByText('First account title')).toBeNull()
   expect(screen.queryByRole('dialog', { name: 'Delete chat?' })).toBeNull()
   expect(workspace.classList.contains('right-panel-open')).toBe(true)

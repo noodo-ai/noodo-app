@@ -7,11 +7,9 @@ import { dimensionText, filterText, metricText, summary, tableRules } from '../p
 import { getSource, type Board, type Resource } from '../types'
 import { chartNumber, ChartView } from './ChartView'
 import { DataTable } from './DataTable'
-import { ReplayForm, type ReplayRequest } from './ReplayForm'
 
 export interface ResourcePreviewActions {
   onChange?: (id: string, change: ManualChange) => string | undefined
-  onReplay?: (id: string, request: ReplayRequest) => string | undefined
   onSource?: (id: string) => void
   onExpand?: () => void
 }
@@ -84,8 +82,6 @@ export function ResourcePreview({ board, resource, evaluator, expanded = false, 
           </details>}
         </>
       )}
-      {source && actions.onReplay && <ReplayForm id={resource.id} board={board}
-        onRun={request => announce(actions.onReplay?.(resource.id, request), 'Calculation refreshed.')} />}
     </div>
   )
 }

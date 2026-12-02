@@ -35,7 +35,7 @@ export function replayResource(items: Board['items'], target: string, source: st
     else if (actual.type !== column.type) issues.push(`“${from}” is ${actual.type}; “${column.name}” needs ${column.type}`)
     return { column, from }
   })
-  if (issues.length) throw new Error(issues.join('. ') + '. Review the CSV column types or adjust the mapping in Preview → Run with CSV.')
+  if (issues.length) throw new Error(issues.join('. ') + '. Review the CSV column types or tell the Agent which columns to use.')
   return { ...plan.consumer, source: { id: source, fields }, updatedAt }
 }
 

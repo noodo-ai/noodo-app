@@ -60,9 +60,11 @@ export function Composer({
     resourceOptions, onAddFiles, onReference, draftKey)
   const activeDropSurface = useFileDrop(dropSurfaceRef ?? formRef,
     dropEnabled && !disabled && !busy && !context.reading, files => void context.addFiles(files, true))
-  const canSend = !!value.trim() && value.length <= MAX_PROMPT_LENGTH && !disabled && !submitDisabled && !busy && !context.reading
-  useComposerShortcut(inputRef, value, (next) => context.change(next, next.length), messagesRef)
-  useAutosizeTextarea(inputRef, value)
+  const canSend = !!value.trim() && value.length <= MAX_PROMPT_LENGTH && !disabled && !submitDisabled && !busy
+    && !context.reading && !context.searching
+  useComposerShortcut(inputRef, context.inputValue, (next) => context.change(next, next.length), messagesRef)
+  useAutosizeTextarea(inputRef, context.inputValue)
+  const searchLabel = 'Search files and quick starts'
   const submit = (event?: FormEvent) => {
     event?.preventDefault()
     if (canSend) {
@@ -87,18 +89,18 @@ export function Composer({
       </div>}
       <textarea
         ref={inputRef}
-        value={value}
+        value={context.inputValue}
         onChange={(event) => context.change(event.target.value, event.target.selectionStart)}
-        onClick={context.close}
+        onClick={() => { if (!context.searching) context.close() }}
         onKeyDown={(event) => {
           context.onKeyDown(event)
           if (event.defaultPrevented || event.nativeEvent.isComposing) return
           if (event.key === 'Enter' && !event.shiftKey) submit(event)
         }}
-        placeholder="Ask anything…"
+        placeholder={context.searching ? `${searchLabel}…` : 'Ask anything…'}
         rows={2}
         maxLength={MAX_PROMPT_LENGTH}
-        aria-label="Task input"
+        aria-label={context.searching ? searchLabel : 'Task input'}
         aria-autocomplete="list"
         aria-controls={context.open ? context.menuId : undefined}
         aria-activedescendant={context.open && context.options.length ? `${context.menuId}-${context.index}` : undefined}
@@ -109,8 +111,9 @@ export function Composer({
       )}
       <div className="composer-actions">
         <button type="button" className="composer-tool" aria-label="Add files and more" title="Add files and more"
-          aria-haspopup="listbox" aria-expanded={context.open} aria-controls={context.open ? context.menuId : undefined}
-          disabled={disabled || busy || context.reading} onClick={context.toggle}>
+          aria-pressed={context.searching} aria-haspopup="listbox" aria-expanded={context.open}
+          aria-controls={context.open ? context.menuId : undefined} disabled={disabled || busy || context.reading}
+          onMouseDown={event => event.preventDefault()} onClick={context.toggle}>
           <Plus size={15} strokeWidth={1.7} aria-hidden="true" />
         </button>
         {busy ? (

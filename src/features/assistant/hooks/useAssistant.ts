@@ -54,7 +54,7 @@ export function useAssistant(
       id: turnId, prompt, answer: '', status: 'responding', startedAt: Date.now(), referenceIds: references,
     }
     const next = {
-      ...chat, title: chat.turns.length ? chat.title : prompt.slice(0, 80),
+      ...chat, localOnly: undefined, title: chat.turns.length ? chat.title : prompt.slice(0, 80),
       input: retry ? chat.input : '', references: retry ? chat.references : [], pendingFiles: retry ? chat.pendingFiles : [],
       turns: [...history, turn],
     }

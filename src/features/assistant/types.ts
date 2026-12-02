@@ -14,6 +14,7 @@ export interface ChatDraft {
 
 export interface LocalChat extends Conversation, ChatDraft {
   turns: ChatTurn[]
+  localOnly?: true
 }
 
 export interface ChatTurn {

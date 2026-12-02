@@ -1,10 +1,9 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { createEvaluator } from '../evaluate'
-import { applyOperations, changeResource, errorText, type ManualChange } from '../operations'
+import { changeResource, errorText, type ManualChange } from '../operations'
 import { openSavedResource, snapshotResource } from '../workspace'
 import type { AccountData } from '../../account/data'
 import type { Board, SavedResource } from '../types'
-import type { ReplayRequest } from '../components/ReplayForm'
 
 export function useResourceViews(
   board: Board, chatId: string | null, setBoard: (board: Board) => void,
@@ -35,11 +34,6 @@ export function useResourceViews(
   const change = (id: string, action: ManualChange) => {
     try { setBoard(changeResource(board, id, action)) } catch (error) { return errorText(error) }
   }
-  const replay = (id: string, { source, mapping }: ReplayRequest) => {
-    try {
-      setBoard(applyOperations(board, [{ op: 'replay', target: id, source, mapping }], [id, source]).board)
-    } catch (error) { return errorText(error) }
-  }
   const savedBoard = savedPreview ? openSavedResource(savedPreview.entry) : undefined
   const savedEvaluator = useMemo(() => savedPreview ? createEvaluator(savedPreview.entry.items) : undefined, [savedPreview])
   return {
@@ -56,7 +50,7 @@ export function useResourceViews(
       setSavedPreview(undefined)
       setNotice(undefined)
     },
-    save, removeSaved, change, replay, notice,
+    save, removeSaved, change, notice,
     report: (message: string) => setNotice({ id: crypto.randomUUID(), message, error: true }),
     savedBoard, savedEvaluator,
     savedResource: savedBoard && savedPreview ? savedBoard.items[savedPreview.id] : undefined,

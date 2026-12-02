@@ -25,8 +25,6 @@
 .resource-chip button:disabled { opacity: .45; cursor: default; }
 .resource-chip svg { flex: none; }
 .resource-chip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.composer-context-option span { min-width: 0; overflow-wrap: anywhere; }
-.composer-context-option small { display: block; color: var(--text-faint); font-size: 11px; }
 .message-references { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 
 .resource-panel-content { height: 100%; padding: 17px; overflow: auto; scrollbar-width: thin; }
@@ -76,11 +74,15 @@
 .resource-changes button { padding: 2px 0; border: 0; text-align: left; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .resource-changes span { color: var(--text-muted); }
 
-.resource-chart { overflow-x: auto; scrollbar-width: thin; }
-.resource-chart svg { display: block; width: 100%; }
-.resource-chart-expanded svg { max-height: 62dvh; }
+.resource-chart { max-width: 100%; max-height: 48dvh; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.resource-chart:focus-visible { outline: 1px solid var(--text-muted); outline-offset: -1px; }
+.resource-chart svg { display: block; }
+.resource-chart-expanded { max-height: 62dvh; }
+.resource-chart-mini svg { width: 100%; height: auto; }
 .chart-axis { stroke: var(--line-strong); }
 .chart-label { fill: var(--text-muted); font-size: 11px; }
+.chart-x-axis { display: grid; padding-bottom: 5px; color: var(--text-muted); font-size: 11px; line-height: 15px; text-align: center; }
+.chart-x-axis span { overflow: hidden; padding-inline: 5px; text-overflow: ellipsis; white-space: nowrap; }
 .chart-values { margin-top: 14px; color: var(--text-muted); font-size: 13px; }
 .chart-values summary { width: fit-content; margin-bottom: 7px; cursor: pointer; }
 .resource-metric { padding: 8px 0; color: var(--text-strong); font-size: clamp(26px, 5vw, 56px); font-weight: 550; overflow-wrap: anywhere; }
@@ -98,26 +100,17 @@
 .data-table .table-row-index { min-width: 32px; width: 1%; color: var(--text-muted); text-align: right; }
 .resource-cell { width: 100%; min-height: 25px; padding: 3px 5px; border: 1px solid transparent; border-radius: 5px; background: transparent; text-align: left; cursor: text; }
 .resource-cell:hover { border-color: var(--line); background: var(--hover); }
-.resource-preview select, .resource-cell-edit, .resource-library-filters input, .resource-type-trigger {
+.resource-cell-edit, .resource-library-filters input, .resource-type-trigger {
   min-width: 0; max-width: 100%; padding: 5px 7px; border: 1px solid var(--line);
   border-radius: 6px; background: var(--surface); color: var(--text); font: inherit;
 }
-.resource-preview select:focus-visible, .resource-cell-edit:focus-visible, .resource-library-filters input:focus-visible,
+.resource-cell-edit:focus-visible, .resource-library-filters input:focus-visible,
 .resource-type-trigger:focus-visible, .resource-type-menu button:focus-visible {
   outline: 1px solid var(--text-muted); outline-offset: 1px;
 }
 .resource-cell-edit { width: 100%; min-width: 14ch; }
 .table-pagination { margin-top: 8px; color: var(--text-muted); font-size: 12px; }
 .table-pagination button { padding: 0; justify-content: center; aspect-ratio: 1; }
-
-.replay-form { margin-top: 16px; }
-.resource-replay-options { display: grid; gap: 6px; margin-top: 8px; font-size: 12px; }
-.resource-replay-options > label { display: grid; gap: 4px; }
-.resource-mapping { display: grid; gap: 6px; }
-.resource-mapping-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 6px; }
-.resource-mapping-row span { overflow-wrap: anywhere; }
-.resource-mapping-row small { color: var(--text-muted); }
-.mapping-issue { display: block; margin-top: 3px; color: var(--text-strong); }
 
 .resource-dialog {
   width: min(1080px, calc(100% - 24px)); max-width: none; max-height: 90dvh; padding: 0;

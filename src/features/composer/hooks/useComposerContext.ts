@@ -4,14 +4,15 @@ import type { CsvResource } from '../../resources/types'
 import { MAX_PROMPT_LENGTH } from '../../assistant/types'
 import { contextOptions, getMention, readTextFiles, type ContextOption, type TextRange } from '../context'
 
-interface MenuState extends TextRange {
-  query: string
-}
+type MenuState = TextRange & { query: string } & (
+  { kind: 'mention' } | { kind: 'search'; draft: string }
+)
 
 interface FileTarget {
   input: HTMLTextAreaElement
   target: TextRange
   value: string
+  replaceMention: boolean
 }
 
 export function useComposerContext(
@@ -32,7 +33,7 @@ export function useComposerContext(
   const [reading, setReading] = useState(false)
   const pendingFiles = useRef<FileTarget | null>(null)
   const activeRead = useRef<FileTarget | null>(null)
-  const caretRef = useRef<number | null>(null)
+  const selectionRef = useRef<TextRange | null>(null)
   const addFilesToDraft = useRef(onAddFiles)
   useLayoutEffect(() => {
     addFilesToDraft.current = onAddFiles
@@ -49,37 +50,54 @@ export function useComposerContext(
     // The textarea outlives its draft, so invalidate any outstanding file read on navigation.
     pendingFiles.current = null
     activeRead.current = null
-    caretRef.current = null
+    selectionRef.current = null
   }, [draftKey])
-  const open = !!menu && !disabled && !reading
-  const query = menu?.query.trim().toLowerCase() ?? ''
-  const options = [contextOptions[0], ...resourceOptions, ...contextOptions.slice(1)]
+  const activeMenu = disabled || reading || (menu?.kind === 'search' && menu.draft !== value) ? null : menu
+  const searching = activeMenu?.kind === 'search'
+  const open = !!activeMenu
+  const inputValue = searching ? activeMenu.query : value
+  const query = activeMenu?.query.trim().toLowerCase() ?? ''
+  const [addFile, ...prompts] = contextOptions
+  const options = [addFile, ...resourceOptions, ...prompts]
     .filter(option => option.label.toLowerCase().includes(query))
-  const close = () => setMenu(null)
+  const highlighted = Math.min(index, Math.max(0, options.length - 1))
+  const close = () => {
+    if (searching) selectionRef.current = activeMenu
+    setMenu(null)
+  }
 
   useLayoutEffect(() => {
-    if (caretRef.current === null) return
-    inputRef.current?.setSelectionRange(caretRef.current, caretRef.current)
-    caretRef.current = null
-  }, [inputRef, value])
+    if (!selectionRef.current) return
+    inputRef.current?.setSelectionRange(selectionRef.current.start, selectionRef.current.end)
+    selectionRef.current = null
+  }, [inputRef, value, searching])
 
   const change = (next: string, caret: number) => {
-    setMenu(disabled ? null : getMention(next, caret))
     setIndex(0)
     if (fileStatus) setFileStatus('')
+    if (searching) {
+      setMenu({ ...activeMenu, query: next })
+      return
+    }
+    const mention = disabled ? null : getMention(next, caret)
+    setMenu(mention && { ...mention, kind: 'mention' })
     onChange(next)
   }
   const toggle = () => {
     const input = inputRef.current
     if (!input) return
-    setMenu(open ? null : { start: input.selectionStart, end: input.selectionEnd, query: '' })
+    if (open) close()
+    else setMenu({
+      start: input.selectionStart, end: input.selectionEnd, query: '',
+      kind: 'search', draft: value,
+    })
     setIndex(0)
     setFileStatus('')
     input.focus()
   }
-  const insert = (input: HTMLTextAreaElement, target: TextRange, content: string, files = false, beforeInsert?: () => void) => {
-    const before = input.value.slice(0, target.start)
-    const after = input.value.slice(target.end)
+  const insert = (input: HTMLTextAreaElement, draft: string, target: TextRange, content: string, files = false, beforeInsert?: () => void) => {
+    const before = draft.slice(0, target.start)
+    const after = draft.slice(target.end)
     const separator = files ? '\n\n' : ' '
     const prefix = before && (files || !/\s$/u.test(before)) ? separator : ''
     const suffix = after && (files || !/^\s/u.test(after)) ? separator : ''
@@ -90,40 +108,41 @@ export function useComposerContext(
     }
     beforeInsert?.()
     const caret = before.length + prefix.length + content.length + suffix.length
-    if (next === input.value) input.setSelectionRange(caret, caret)
-    else caretRef.current = caret
+    if (!searching && next === input.value) input.setSelectionRange(caret, caret)
+    else selectionRef.current = { start: caret, end: caret }
     input.focus()
     onChange(next)
   }
   const select = (option: ContextOption) => {
     const input = inputRef.current
-    if (!menu || !input) return
+    if (!activeMenu || !input) return
     close()
     if (option.kind === 'file') {
-      pendingFiles.current = { input, target: menu, value: input.value }
+      pendingFiles.current = { input, target: activeMenu, value, replaceMention: activeMenu.kind === 'mention' }
       pickFiles()
     } else if (option.kind === 'resource') {
       try {
         onReference?.(option.id)
-        if (input.value[menu.start] === '@') removeMention(input, menu)
+        if (activeMenu.kind === 'mention') removeMention(input, activeMenu)
         else input.focus()
       } catch (error) {
         setFileStatus(error instanceof Error ? error.message : 'The resource could not be referenced.')
       }
     } else {
-      insert(input, menu, option.prompt)
+      insert(input, value, activeMenu, option.prompt)
     }
   }
   const removeMention = (input: HTMLTextAreaElement, range: TextRange) => {
     const next = input.value.slice(0, range.start) + input.value.slice(range.end)
-    caretRef.current = range.start
+    selectionRef.current = { start: range.start, end: range.start }
     input.focus()
     onChange(next)
   }
   const addFiles = async (files: File[], dropped = false) => {
     const input = inputRef.current
     const pending = dropped && input ? {
-      input, value: input.value, target: { start: input.selectionStart, end: input.selectionEnd },
+      input, value, replaceMention: false,
+      target: searching ? activeMenu : { start: input.selectionStart, end: input.selectionEnd },
     } : pendingFiles.current
     pendingFiles.current = null
     if (!files.length || !pending || disabled || activeRead.current) return
@@ -143,10 +162,10 @@ export function useComposerContext(
         return
       }
       const attach = () => { if (csv.length) addFilesToDraft.current?.(csv) }
-      if (text) insert(pending.input, pending.target, text, true, attach)
+      if (text) insert(pending.input, pending.value, pending.target, text, true, attach)
       else {
         attach()
-        if (!dropped && pending.input.value[pending.target.start] === '@') removeMention(pending.input, pending.target)
+        if (pending.replaceMention) removeMention(pending.input, pending.target)
         else pending.input.focus()
       }
     } catch (error) {
@@ -162,7 +181,7 @@ export function useComposerContext(
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!open || event.nativeEvent.isComposing) return
-    if (event.key === 'Tab' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (event.key === 'Tab' || (!searching && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))) {
       close()
       return
     }
@@ -174,12 +193,15 @@ export function useComposerContext(
       if (!options.length) return
       event.preventDefault()
       const direction = event.key === 'ArrowDown' ? 1 : -1
-      setIndex(current => (current + direction + options.length) % options.length)
-    } else if (event.key === 'Enter' && !event.shiftKey) {
+      setIndex((highlighted + direction + options.length) % options.length)
+    } else if (event.key === 'Enter' && (searching || !event.shiftKey)) {
       event.preventDefault()
-      if (options[index]) select(options[index])
+      if (!event.shiftKey && options[highlighted]) select(options[highlighted])
     }
   }
 
-  return { menuId, open, options, index, setIndex, reading, fileStatus, change, toggle, close, select, addFiles, onKeyDown }
+  return {
+    menuId, open, searching, inputValue, options, index: highlighted, setIndex,
+    reading, fileStatus, change, toggle, close, select, addFiles, onKeyDown,
+  }
 }

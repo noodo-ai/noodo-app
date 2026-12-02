@@ -1,4 +1,4 @@
-import { storeAccountData, type AccountData, type StoredAccountData } from './data'
+import { storeAccountData, type AccountData, type ReadableAccountData } from './data'
 
 const path = '/v1/account/data'
 const maxBytes = 32 * 1024 * 1024
@@ -23,7 +23,7 @@ async function request(username: string, options: RequestInit): Promise<Response
   return response
 }
 
-export async function loadAccountData(username: string, signal: AbortSignal): Promise<{ revision: number; data: StoredAccountData | null }> {
+export async function loadAccountData(username: string, signal: AbortSignal): Promise<{ revision: number; data: ReadableAccountData | null }> {
   return (await request(username, { signal, cache: 'no-store' })).json()
 }
 
