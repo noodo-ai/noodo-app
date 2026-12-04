@@ -17,11 +17,11 @@ export function useResourceViews(
   const key = chatId ?? 'draft'
 
   const select = (id: string) => setPanelSelections(selections => ({ ...selections, [key]: id }))
-  const save = (id: string, accountReady: boolean): boolean => {
+  const save = (id: string, accountReady: boolean, sourceChat: SavedResource['sourceChat']): boolean => {
     try {
-      const snapshot = snapshotResource(board, id)
+      const snapshot = { ...snapshotResource(board, id), sourceChat }
       setData(current => ({ ...current, saved: [snapshot, ...current.saved.filter(entry => entry.root !== id)] }))
-      if (accountReady) setNotice({ id: crypto.randomUUID(), message: `Added ${board.items[id].name} to Workspace.`, error: false })
+      if (accountReady) setNotice({ id: crypto.randomUUID(), message: `Added ${board.items[id].name} to Resources.`, error: false })
       return true
     } catch (error) {
       setNotice({ id: crypto.randomUUID(), message: errorText(error), error: true })
@@ -40,6 +40,7 @@ export function useResourceViews(
     evaluator, selected: board.items[panelSelections[key]], select,
     expanded: expanded ? board.items[expanded] : undefined,
     expand: setExpanded,
+    clearDraftPreview: () => setPanelSelections(selections => ({ ...selections, draft: '' })),
     leaveDraft: (newId: string) => setPanelSelections(selections => {
       const { draft, ...rest } = selections
       return draft ? { ...rest, [newId]: draft } : selections

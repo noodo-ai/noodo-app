@@ -37,14 +37,22 @@
 .workspace {
   position: relative;
   display: grid;
-  --maximum-panel-width: calc(100vw - var(--navigation-width) - 2 * var(--workspace-inset) - 2 * var(--panel-gap) - 426px);
-  --visible-panel-width: min(var(--right-panel-width), max(280px, var(--maximum-panel-width)));
-  grid-template-columns: minmax(0, 1fr) 0px;
+  container-type: inline-size;
+  --minimum-panel-width: 280px;
+  --preferred-chat-width: 426px;
+  --maximum-panel-width: calc(100vw - var(--navigation-width) - 2 * var(--workspace-inset) - 2 * var(--panel-gap) - var(--preferred-chat-width));
+  --visible-panel-width: min(var(--right-panel-width), max(var(--minimum-panel-width), var(--maximum-panel-width)));
+  --right-gap: var(--panel-gap);
+  grid-template-columns: minmax(0, 1fr) var(--right-track-width, 0px);
+  grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   transition: grid-template-columns var(--panel-motion), var(--theme-transition);
 }
-.workspace.right-panel-open { grid-template-columns: minmax(0, 1fr) calc(var(--visible-panel-width) + var(--panel-gap)); }
+.workspace.right-panel-open { --right-track-width: calc(var(--visible-panel-width) + var(--right-gap)); }
+.workspace.resources-active { --right-track-width: 100%; --right-gap: 0px; }
+/* With the right panel closed, reuse the full-width track by swapping its occupants. */
+.workspace.resources-instant { --right-track-width: 0px; transition: var(--theme-transition); }
 .content-surface {
   position: relative;
   min-width: 0;
@@ -55,7 +63,40 @@
   background: var(--surface);
 }
 .content-surface[hidden] { display: none; }
+.assistant-track { grid-column: 1; grid-row: 1; min-width: 0; overflow: clip; }
+.assistant-track .assistant-surface {
+  height: 100%;
+  min-width: clamp(0px, 100cqw - var(--minimum-panel-width) - var(--panel-gap), var(--preferred-chat-width));
+}
 .right-panel-track { grid-column: 2; grid-row: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.workspace.resources-instant > .assistant-track { grid-column: 2; }
+.workspace.resources-instant > .right-panel-track { grid-column: 1; }
+.workspace-right-surface {
+  position: relative;
+  height: 100%;
+  margin-inline-start: var(--right-gap);
+  overflow: hidden;
+  border: 1px solid var(--surface-line);
+  border-radius: var(--radius-shell);
+  background: var(--surface);
+  transition: margin-inline-start var(--panel-motion), var(--theme-transition);
+}
+.workspace.resources-instant .workspace-right-surface { transition: var(--theme-transition); }
+.workspace-right-surface > :is(.right-panel, .resource-library) {
+  position: absolute;
+  opacity: 1;
+  visibility: visible;
+  background: var(--surface);
+  transition: var(--theme-transition);
+}
+.workspace-right-surface > :is(.right-panel, .resource-library)[aria-hidden="false"] {
+  z-index: 1;
+}
+.workspace-right-surface > :is(.right-panel, .resource-library)[aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 100ms ease-out, visibility 0s linear 100ms, var(--theme-transition);
+}
 .app-shell[data-resizing] .workspace-layout,
 .workspace[data-resizing] { transition: var(--theme-transition); }
 
@@ -67,10 +108,3 @@
 .workspace-header .frame-icon-button:focus-visible .panel-toggle-action { opacity: 1; transform: scale(1); }
 
 .workspace-header .panel-toggle[aria-expanded="true"] { background: var(--hover); color: var(--text-strong); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .assistant-surface .hero,
-  .workspace-library-content,
-  .right-panel[aria-hidden="false"] > :is(.panel-empty, .resource-panel-content) { animation: content-in 380ms ease-out both; }
-}
-@keyframes content-in { from { opacity: 0; } to { opacity: 1; } }

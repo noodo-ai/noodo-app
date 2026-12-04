@@ -1,3 +1,4 @@
+import { IconButton } from '../../../shared/components/IconButton'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { ResourceChoiceMenu } from './ResourceChoiceMenu'
@@ -97,12 +98,12 @@ export function DataTable({ data, resource, expanded, onChange }: {
       {!rows.length && <p className="resource-note">{manual && onChange ? 'No rows yet. Add a row to enter data.' : 'No rows to display.'}</p>}
       {!expanded && data.rows.length > limit && <p className="resource-note">Showing the first {limit} rows.</p>}
       {expanded && pageCount > 1 && <div className="resource-actions table-pagination">
-        <button type="button" aria-label="Previous page" title="Previous page" disabled={!activePage} onClick={() => setPage(activePage - 1)}>
+        <IconButton type="button" label="Previous page" disabled={!activePage} onClick={() => setPage(activePage - 1)}>
           <ChevronLeft size={16} strokeWidth={1.65} aria-hidden="true" />
-        </button>
-        <button type="button" aria-label="Next page" title="Next page" disabled={activePage + 1 >= pageCount} onClick={() => setPage(activePage + 1)}>
+        </IconButton>
+        <IconButton type="button" label="Next page" disabled={activePage + 1 >= pageCount} onClick={() => setPage(activePage + 1)}>
           <ChevronRight size={16} strokeWidth={1.65} aria-hidden="true" />
-        </button>
+        </IconButton>
         <span aria-live="polite">Rows {start + 1}–{start + rows.length} of {data.rows.length}</span>
       </div>}
     </div>

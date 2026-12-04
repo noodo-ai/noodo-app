@@ -1,3 +1,4 @@
+import { IconButton } from '../../../shared/components/IconButton'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 
@@ -32,9 +33,9 @@ export function MessageActions({ text, createdAt }: MessageActionsProps) {
       <time dateTime={date.toISOString()} title={date.toLocaleString()}>
         {date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
       </time>
-      <button type="button" aria-label={label} title={label} disabled={!text} onClick={() => void copy()}>
+      <IconButton type="button" label={label} disabled={!text} onClick={() => void copy()}>
         {status === 'copied' ? <Check size={14} strokeWidth={1.7} /> : <Copy size={14} strokeWidth={1.7} />}
-      </button>
+      </IconButton>
       <div className="message-copy-status" role="status">
         {status === 'copied' ? 'Message copied' : status === 'error' ? 'Could not copy message. Try again.' : ''}
       </div>

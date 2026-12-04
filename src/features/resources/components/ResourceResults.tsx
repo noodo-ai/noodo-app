@@ -40,7 +40,7 @@ export function ResourceResults({ turn, board, evaluator, actions, onDecide }: {
               <div className="resource-actions">
                 <button type="button" onClick={() => actions.preview(id)}>Preview</button>
                 <button type="button" disabled={actions.busy} onClick={() => actions.reference(id)}>Use in chat</button>
-                <button type="button" onClick={() => actions.save(id)}>Save to workspace</button>
+                <button type="button" onClick={() => actions.save(id)}>Save to Resources</button>
               </div>
             </article>
           )

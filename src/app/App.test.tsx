@@ -42,13 +42,90 @@ const renderApp = async () => { await act(async () => { render(<App />) }) }
 it('opens directly in Agent and preserves the draft when switching destinations', async () => {
   await renderApp()
   expect(screen.getByRole('button', { name: 'Agent' }).getAttribute('aria-current')).toBe('page')
+  const composer = input()
+  const rightTrack = document.querySelector('.right-panel-track')
   write('A draft')
-  select('Workspace')
-  expect(screen.getByRole('heading', { name: 'Workspace', level: 1 })).toBeTruthy()
+  select('Resources')
+  expect(rightTrack?.contains(screen.getByRole('heading', { name: 'Resources', level: 1 }))).toBe(true)
+  expect(composer.isConnected).toBe(true)
+  expect(composer.closest('[inert]')).toBeTruthy()
   expect(screen.queryByRole('textbox')).toBeNull()
   select('Agent')
+  expect(input()).toBe(composer)
+  expect(rightTrack).toBe(document.querySelector('.right-panel-track'))
+  expect(screen.queryByRole('heading', { name: 'Resources', level: 1 })).toBeNull()
   expect(input().value).toBe('A draft')
+  const agent = screen.getByRole('button', { name: 'Agent' })
+  expect(agent.getAttribute('aria-expanded')).toBe('true')
+  select('Agent')
+  expect(agent.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull()
+  select('Agent')
+  expect(agent.getAttribute('aria-expanded')).toBe('true')
+  expect(input()).toBe(composer)
   expect(sendMessage).not.toHaveBeenCalled()
+})
+
+it('combines source and subtype filters and keeps sidebar selections in sync with removable chips', async () => {
+  const sourceChat = { id: 'analysis', title: 'Revenue review' }
+  const saved = ['line', 'bar', 'csv'].map(kind => ({
+    root: kind,
+    savedAt: 10,
+    items: {
+      [kind]: {
+        id: kind, name: `Revenue ${kind}`, updatedAt: 10,
+        ...(kind === 'csv'
+          ? { kind, columns: [], raw: [] }
+          : { kind: 'chart', query: { type: kind }, source: { id: 'csv' } }),
+      },
+    },
+    ...(kind !== 'bar' && { sourceChat }),
+  }))
+  fetchData.mockImplementationOnce(async () => Response.json({ revision: 1, data: { version: 1, chats: [], saved } }))
+  await renderApp()
+
+  select('Resources')
+  select('Expand charts')
+  const chartCheckbox = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Charts' })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Line' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Data files · CSV' }))
+  expect(chartCheckbox.indeterminate).toBe(true)
+  expect(screen.queryByRole('heading', { name: 'Revenue bar' })).toBeNull()
+  select('Source chat')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Unknown source' }))
+  expect(screen.getByText('No resources match these filters.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Revenue review' }))
+  expect(screen.getByRole('heading', { name: 'Revenue line' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Revenue csv' })).toBeTruthy()
+
+  select('Remove filter: Charts · Line')
+  expect(chartCheckbox.indeterminate).toBe(false)
+  expect(screen.queryByRole('heading', { name: 'Revenue line' })).toBeNull()
+  select('Remove filter: Chat · Revenue review')
+  expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Revenue review' }).checked).toBe(false)
+  expect(screen.getByText('No resources match these filters.')).toBeTruthy()
+
+  const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search saved resources' })
+  fireEvent.change(search, { target: { value: 'line' } })
+  select('Clear filters')
+  expect(search.value).toBe('line')
+  expect(screen.getByRole('heading', { name: 'Revenue line' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Revenue csv' })).toBeNull()
+})
+
+it('opens resource filters over the library on compact screens and restores focus on Done', async () => {
+  vi.stubGlobal('innerWidth', 390)
+  await renderApp()
+  select('Resources')
+  select('Filters')
+  const heading = screen.getByRole('heading', { name: 'Resource filters' })
+  expect(document.activeElement).toBe(heading)
+  expect(document.querySelector('main')?.hasAttribute('inert')).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Tables' }))
+  select('Done')
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filters' }))
+  expect(document.querySelector('main')?.hasAttribute('inert')).toBe(false)
+  expect(screen.getByRole('button', { name: 'Remove filter: Tables' })).toBeTruthy()
 })
 
 it('keeps the composer mounted while switching between New chat and a conversation', async () => {
@@ -146,12 +223,49 @@ it('restores the desktop Resources panel on returning to Agent', async () => {
   await renderApp()
   select('Open right panel')
   expect(screen.getByRole('complementary', { name: 'Resources' })).toBeTruthy()
-  select('Workspace')
+  select('Resources')
   expect(screen.queryByRole('complementary', { name: 'Resources' })).toBeNull()
   select('Agent')
   expect(screen.getByRole('button', { name: 'Close right panel' }).getAttribute('aria-expanded')).toBe('true')
   select('Close right panel')
   expect(screen.queryByRole('complementary', { name: 'Resources' })).toBeNull()
+})
+
+it('keeps the chat inert under the compact right panel and restores the same draft', async () => {
+  vi.stubGlobal('innerWidth', 940)
+  await renderApp()
+  const composer = input()
+  write('A draft')
+  select('Open right panel')
+  expect(input()).toBe(composer)
+  expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeTruthy()
+
+  act(() => {
+    vi.stubGlobal('innerWidth', 390)
+    window.dispatchEvent(new Event('resize'))
+  })
+  expect(composer.closest('[inert]')).toBeTruthy()
+  expect(screen.queryByRole('textbox', { name: 'Task input' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Open sidebar' })).toBeTruthy()
+  expect(screen.getByRole('searchbox', { name: 'Search saved resources' })).toBeTruthy()
+
+  select('Close right panel')
+  expect(input()).toBe(composer)
+  expect(composer.closest('[inert]')).toBeNull()
+  expect(composer.value).toBe('A draft')
+})
+
+it('restores only the right panel when both panels were saved as open on desktop', async () => {
+  vi.stubGlobal('innerWidth', 390)
+  localStorage.setItem('noodo:workspace-layout', '{"sidebarExpanded":true,"rightPanelOpen":true}')
+  await renderApp()
+
+  expect(screen.getByRole('button', { name: 'Open sidebar' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Close right panel' })).toBeTruthy()
+
+  select('Open sidebar')
+  expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Open right panel' })).toBeTruthy()
 })
 
 it('continues background streams and passes the completed turn as follow-up context', async () => {
@@ -166,7 +280,7 @@ it('continues background streams and passes the completed turn as follow-up cont
   await renderApp()
   write('First prompt')
   select('Send task')
-  select('Workspace')
+  select('Resources')
   await act(async () => finish())
   select('Agent')
   expect(screen.getByText('First answer')).toBeTruthy()
@@ -279,8 +393,32 @@ it('adds a saved table to the existing New chat draft and creates a conversation
   write('Create Costs')
   select('Send task')
   await screen.findByRole('article', { name: 'Costs' })
-  select('Save to workspace')
+  select('Save to Resources')
+  await waitFor(() => {
+    const write = fetchData.mock.calls.filter(([, options]) => options.method === 'PUT').at(-1)
+    expect(write && JSON.parse(String(write[1].body)).data.saved[0]?.sourceChat)
+      .toEqual({ id: expect.any(String), title: 'Create Costs' })
+  })
+  select('Open right panel')
+  const panel = within(screen.getByRole('complementary', { name: 'Resources' }))
+  expect(panel.getByRole('heading', { name: 'Inputs' })).toBeTruthy()
+  expect(panel.getByRole('heading', { name: 'Outputs' })).toBeTruthy()
+  expect(panel.getByRole('button', { name: /^Costs/ })).toBeTruthy()
+  expect(panel.queryByRole('searchbox')).toBeNull()
   select('Start a new chat')
+  expect(panel.queryByRole('heading', { name: 'Outputs' })).toBeNull()
+  expect(panel.getByRole('heading', { name: 'Costs' })).toBeTruthy()
+  const deleteResource = panel.getByRole('button', { name: 'Delete Costs from Resources' })
+  fireEvent.click(deleteResource)
+  const deleteDialog = screen.getByRole('dialog', { name: 'Delete resource?' })
+  expect(deleteDialog.textContent).toContain('Delete Costs from your saved resources?')
+  expect(document.activeElement).toBe(within(deleteDialog).getByRole('button', { name: 'Cancel' }))
+  fireEvent(deleteDialog, new Event('cancel', { cancelable: true }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(deleteResource)
+  fireEvent.click(panel.getByRole('button', { name: 'Open Costs' }))
+  expect(screen.getByRole('dialog', { name: 'Costs preview' })).toBeTruthy()
+  select('Close preview')
   write('Compare my CSV with Costs')
   const bytes = new TextEncoder().encode('Amount\n12\n')
   const file = Object.assign(new File([bytes], 'actual.csv', { type: 'text/csv' }), {
@@ -290,9 +428,12 @@ it('adds a saved table to the existing New chat draft and creates a conversation
     dataTransfer: { types: ['Files'], files: [file] },
   })
   await screen.findByRole('button', { name: 'Remove actual.csv' })
-  select('Workspace')
-  select('Use in Agent')
-  select('Workspace')
+  expect(panel.queryByText('actual.csv')).toBeNull()
+  select('actual.csv')
+  expect(panel.getByRole('heading', { name: 'actual.csv' })).toBeTruthy()
+  fireEvent.click(panel.getByRole('button', { name: 'Resources' }))
+  fireEvent.click(panel.getByRole('button', { name: 'Use in Agent' }))
+  select('Resources')
   select('Use in Agent')
 
   expect(screen.queryByRole('region', { name: 'Conversation messages' })).toBeNull()
@@ -307,6 +448,10 @@ it('adds a saved table to the existing New chat draft and creates a conversation
   select('Send task')
   expect(await screen.findByText('Table received')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Compare my CSV with Costs' })).toBeTruthy()
+  const inputs = panel.getByRole('heading', { name: 'Inputs' }).closest('section')!
+  expect(within(inputs).getByRole('button', { name: /^actual\.csv/ })).toBeTruthy()
+  expect(within(inputs).getByRole('button', { name: /^Costs/ })).toBeTruthy()
+  expect(panel.queryByRole('searchbox')).toBeNull()
   const context = vi.mocked(sendMessage).mock.lastCall?.[3]?.context
   expect(context?.items.map(item => item.name)).toEqual(['actual.csv', 'Costs'])
   expect(context?.references).toEqual(context?.items.map(item => item.id))
@@ -404,6 +549,38 @@ it('opens the signed-in profile from User and returns to sign-in after logout', 
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'User' }))
   select('User')
   expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeTruthy()
+})
+
+it('clears the New chat resource search when switching accounts', async () => {
+  fetchData.mockImplementation(async (_url: string, options: RequestInit) => {
+    const username = new Headers(options.headers).get('X-Noodo-Account')
+    const id = crypto.randomUUID()
+    const item = { id, kind: 'csv', name: `${username}.csv`, updatedAt: 0, columns: [], raw: [] }
+    return Response.json({ revision: 1, data: {
+      version: 1, chats: [], saved: [{ root: id, items: { [id]: item }, savedAt: 0 }],
+    } })
+  })
+  await renderApp()
+  select('Open right panel')
+  const panel = within(screen.getByRole('complementary', { name: 'Resources' }))
+  const search = () => panel.getByRole<HTMLInputElement>('searchbox', { name: 'Search saved resources' })
+  expect(await panel.findByRole('heading', { name: 'ExistingUser.csv' })).toBeTruthy()
+  fireEvent.change(search(), { target: { value: 'ExistingUser' } })
+
+  select('User')
+  fetchAccount.mockImplementationOnce(async () => new Response(null, { status: 204 }))
+  select('Sign out')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(search().value).toBe('')
+
+  select('User')
+  const signIn = within(screen.getByRole('dialog', { name: 'Sign in' }))
+  fireEvent.change(signIn.getByLabelText('Username'), { target: { value: 'OtherUser' } })
+  fireEvent.change(signIn.getByLabelText('Password'), { target: { value: 'password' } })
+  fetchAccount.mockImplementationOnce(async () => sessionResponse('OtherUser'))
+  select('Sign in')
+  expect(await panel.findByRole('heading', { name: 'OtherUser.csv' })).toBeTruthy()
+  expect(search().value).toBe('')
 })
 
 it('can retry a message rejected by an expired session after signing in again', async () => {
@@ -528,7 +705,7 @@ it('replays an unconfirmed snapshot before saving newer edits', async () => {
   })
 })
 
-it('carries a guest Workspace save through sign-in and recovers from quota by removing it', async () => {
+it('carries a guest Resources save through sign-in and recovers from quota by removing it', async () => {
   fetchAccount.mockImplementationOnce(async () => sessionResponse(null))
   fetchData.mockImplementation(async (_url: string, options: RequestInit) => {
     if (options.method !== 'PUT') return Response.json({ revision: 0, data: null })
@@ -545,9 +722,9 @@ it('carries a guest Workspace save through sign-in and recovers from quota by re
   })
   await screen.findByRole('button', { name: 'Remove guest.csv' })
   select('guest.csv')
-  select('Save to workspace')
+  select('Save to Resources')
   expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeTruthy()
-  expect(screen.queryByText('Added guest.csv to Workspace.')).toBeNull()
+  expect(screen.queryByText('Added guest.csv to Resources.')).toBeNull()
   select('Close account dialog')
   select('Remove guest.csv')
   select('User')
@@ -556,16 +733,19 @@ it('carries a guest Workspace save through sign-in and recovers from quota by re
   fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'password' } })
   select('Sign in')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  select('Workspace')
+  select('Resources')
   expect(await screen.findByRole('heading', { name: 'guest.csv' })).toBeTruthy()
   expect(await screen.findByText('Account data exceeds the 32 MB storage limit.')).toBeTruthy()
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
-  select('Remove guest.csv from Workspace')
+  select('Delete guest.csv from Resources')
+  expect(screen.getByRole('dialog', { name: 'Delete resource?' })).toBeTruthy()
+  select('Cancel')
   expect(screen.getByRole('heading', { name: 'guest.csv' })).toBeTruthy()
-  select('Remove guest.csv from Workspace')
-  expect(confirm).toHaveBeenCalledTimes(2)
+  select('Delete guest.csv from Resources')
+  expect(screen.getByRole('heading', { name: 'guest.csv' })).toBeTruthy()
+  select('Delete')
+  expect(screen.queryByRole('dialog', { name: 'Delete resource?' })).toBeNull()
   expect(screen.queryByRole('heading', { name: 'guest.csv' })).toBeNull()
-  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Workspace', level: 1 }))
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Resources', level: 1 }))
   select('Retry saving')
   await waitFor(() => {
     expect(screen.queryByText('Saving changes…')).toBeNull()

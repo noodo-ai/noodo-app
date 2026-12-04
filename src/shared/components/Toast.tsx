@@ -1,3 +1,4 @@
+import { IconButton } from './IconButton'
 import { useEffect, useState } from 'react'
 import { Check, CircleAlert, X } from 'lucide-react'
 
@@ -32,9 +33,9 @@ function Toast({ message, error = true }: Pick<ToastMessage, 'message' | 'error'
     >
       <Icon className="toast-icon" size={18} strokeWidth={1.7} aria-hidden="true" />
       <p role={error ? 'alert' : 'status'}>{message}</p>
-      <button type="button" aria-label="Dismiss notification" onClick={() => setDismissed(true)}>
+      <IconButton type="button" label="Dismiss notification" onClick={() => setDismissed(true)}>
         <X size={16} strokeWidth={1.7} aria-hidden="true" />
-      </button>
+      </IconButton>
     </div>
   )
 }

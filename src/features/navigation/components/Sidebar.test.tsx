@@ -64,12 +64,12 @@ it('activates New chat when selecting the draft and deactivates it when selectin
 })
 
 
-it('exposes only Agent and Workspace as primary destinations', () => {
-  render(<Sidebar {...sidebarProps} activePage="workspace" />)
+it('exposes only Agent and Resources as primary destinations', () => {
+  render(<Sidebar {...sidebarProps} activePage="resources" />)
   const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
   expect([...navigation.querySelectorAll('button')].map(button => button.getAttribute('aria-label')))
-    .toEqual(['Agent', 'Workspace'])
-  expect(screen.getByRole('button', { name: 'Workspace' }).getAttribute('aria-current')).toBe('page')
+    .toEqual(['Agent', 'Resources'])
+  expect(screen.getByRole('button', { name: 'Resources' }).getAttribute('aria-current')).toBe('page')
   expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull()
 })
 

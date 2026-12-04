@@ -1,3 +1,5 @@
+import { IconButton } from '../../../shared/components/IconButton'
+import type { ReactNode } from 'react'
 import type { Theme } from '../../workspace/hooks/useTheme'
 import { Moon, Sun, Sparkle, Sparkles } from 'lucide-react'
 import type { ResizePointer } from '../../../shared/hooks/useCollapsibleResize'
@@ -16,6 +18,7 @@ export interface SidebarProps {
   activePage: WorkspacePage
   onSelectPage: (page: WorkspacePage) => void
   expanded: boolean
+  resourceFilters?: ReactNode
   onNewChat: () => void
   onOpenRecentChat: (id: string) => void
   onDeleteChat: (id: string) => boolean
@@ -29,7 +32,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar({
-  expanded, onNewChat, onOpenRecentChat, onDeleteChat,
+  expanded, resourceFilters, onNewChat, onOpenRecentChat, onDeleteChat,
   respondingIds, chats, activeConversationId,
   isResizing, width, onStartResize, onResizeByKeyboard,
   activePage, onSelectPage, theme, onToggleTheme, onOpenAccount, accountOpen, username,
@@ -40,33 +43,34 @@ export function Sidebar({
         <div className="navigation-rail">
           <nav className="rail-links" aria-label="Primary navigation">
             {workspaceNavigation.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" className={`rail-button ${activePage === id ? 'active' : ''}`}
-                aria-label={label} title={label} aria-current={activePage === id ? 'page' : undefined}
+              <IconButton key={id} type="button" tooltipSide="right" className={`rail-button ${activePage === id ? 'active' : ''}`}
+                label={label} aria-current={activePage === id ? 'page' : undefined}
+                aria-controls={activePage === id ? 'workspace-sidebar-content' : undefined}
+                aria-expanded={activePage === id ? expanded : undefined}
                 onClick={() => onSelectPage(id)}>
                 <Icon size={19} strokeWidth={1.65} aria-hidden="true" />
-              </button>
+              </IconButton>
             ))}
           </nav>
           <div className="rail-actions">
-            <button type="button" className="rail-button"
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            <IconButton type="button" tooltipSide="right" className="rail-button"
+              label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               onClick={onToggleTheme}>
               {theme === 'dark' ? <Sun size={19} strokeWidth={1.65} aria-hidden="true" /> : <Moon size={19} strokeWidth={1.65} aria-hidden="true" />}
-            </button>
-            <button type="button" className="rail-button user-button" aria-label="User" title="User"
+            </IconButton>
+            <IconButton type="button" tooltipSide="right" className="rail-button user-button" label="User"
               aria-haspopup="dialog" aria-expanded={accountOpen}
               onClick={event => {
                 event.currentTarget.focus({ preventScroll: true })
                 onOpenAccount()
               }}>
               <span className="avatar" aria-hidden="true">{username?.[0]?.toUpperCase() ?? '?'}</span>
-            </button>
+            </IconButton>
           </div>
         </div>
         <div id="workspace-sidebar-content" className="sidebar-content" aria-hidden={!expanded} inert={!expanded}>
           <div className="sidebar-scroll">
-            {activePage === 'agent' && (
+            {activePage === 'agent' ? (
               <>
                 <div className="nav-group">
                   <button
@@ -91,7 +95,7 @@ export function Sidebar({
                   onOpenChat={onOpenRecentChat}
                 />
               </>
-            )}
+            ) : resourceFilters}
           </div>
         </div>
       </aside>

@@ -1,3 +1,4 @@
+import { IconButton } from '../../../shared/components/IconButton'
 import { useState } from 'react'
 import { DeleteChatDialog } from './DeleteChatDialog'
 import { LoaderCircle, X } from 'lucide-react'
@@ -33,16 +34,16 @@ export function RecentChats({ chats, activeConversationId, onOpenChat, onDeleteC
               <LoaderCircle size={14} strokeWidth={1.65} aria-hidden="true" />
             </span>
           )}
-          <button
+          <IconButton
             className="recent-chat-delete"
             type="button"
-            aria-label={`Delete chat: ${chat.title}`}
-            title={respondingIds.includes(chat.id) ? 'Wait for the response to finish' : 'Delete chat'}
+            label={`Delete chat: ${chat.title}`}
+            tooltip={respondingIds.includes(chat.id) ? 'Wait for the response to finish' : 'Delete chat'}
             disabled={respondingIds.includes(chat.id)}
             onClick={() => setDeleteId(chat.id)}
           >
             <X size={14} strokeWidth={1.65} />
-          </button>
+          </IconButton>
         </div>
       ))}
       {deleteTarget && (

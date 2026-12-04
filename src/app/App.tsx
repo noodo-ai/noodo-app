@@ -10,7 +10,9 @@ import { HomeHero } from '../features/composer/components/HomeHero'
 import { ConversationView } from '../features/conversation/components/ConversationView'
 import type { ContextOption } from '../features/composer/context'
 import { ResourceDialog } from '../features/resources/components/ResourceDialog'
-import { WorkspaceLibrary } from '../features/resources/components/WorkspaceLibrary'
+import { ResourceLibrary } from '../features/resources/components/ResourceLibrary'
+import { ResourceFilterSidebar } from '../features/resources/components/ResourceFilterSidebar'
+import { useLibraryFilters } from '../features/resources/hooks/useLibraryFilters'
 import { useResourceViews } from '../features/resources/hooks/useResourceViews'
 import { EMPTY_BOARD, resourceLabel, type SavedResource } from '../features/resources/types'
 import { Sidebar } from '../features/navigation/components/Sidebar'
@@ -27,7 +29,9 @@ export default function App() {
   const { theme, toggleTheme } = useTheme()
   const shellRef = useRef<HTMLDivElement>(null)
   const workspaceRef = useRef<HTMLElement>(null)
-  const { sidebar, panel } = useWorkspaceController()
+  const [activePage, setActivePage] = useState<WorkspacePage>('agent')
+  const agentVisible = activePage === 'agent'
+  const { compact, sidebar, panel } = useWorkspaceController(agentVisible)
   const account = useAccount()
   const sync = useAccountData(account.user?.username, account.requireSignIn)
   const chat = useAssistant(sync.data, sync.setData, account.user?.username, account.requireSignIn)
@@ -47,16 +51,38 @@ export default function App() {
   useLayoutEffect(() => {
     if (focusRequest) textarea.current?.focus({ preventScroll: true })
   }, [focusRequest])
-  const [activePage, setActivePage] = useState<WorkspacePage>('agent')
-  const agentVisible = activePage === 'agent'
+  const saved = sync.ready ? sync.data.saved : []
+  const filters = useLibraryFilters(saved, sync.scope)
+  const filterHeading = useRef<HTMLHeadingElement>(null)
+  const filterOpener = useRef<HTMLButtonElement>(null)
+  const filterFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!filterFocus.current) return
+    filterFocus.current = false
+    const target = sidebar.expanded ? filterHeading.current : filterOpener.current
+    target?.focus({ preventScroll: true })
+  }, [sidebar.expanded])
+  const openFilters = () => {
+    filterFocus.current = true
+    sidebar.setExpanded(true)
+  }
+  const closeFilters = () => {
+    filterFocus.current = true
+    sidebar.setExpanded(false)
+  }
   const panelAvailable = agentVisible && !privateHidden
-  const panelVisible = panelAvailable && panel.open
+  const agentPanelOpen = !privateHidden && panel.open
+  const workspaceMode = agentVisible
+    ? (agentPanelOpen ? 'right-panel-open' : '')
+    : (agentPanelOpen ? 'resources-active' : 'resources-active resources-instant')
+  const panelVisible = agentVisible && agentPanelOpen
+  const chatInactive = !agentVisible || privateHidden || (compact && panelVisible)
   const toggleSidebar = () => {
-    if (!sidebar.expanded && window.innerWidth <= 900) panel.close()
+    if (agentVisible && !sidebar.expanded && compact) panel.close()
     sidebar.toggle()
   }
   const openPanel = () => {
-    if (window.innerWidth <= 900) sidebar.setExpanded(false)
+    if (compact) sidebar.setExpanded(false)
     panel.openPanel(shellRef.current?.clientWidth)
   }
   const togglePanel = () => {
@@ -71,12 +97,13 @@ export default function App() {
   }
 
   const closeCompactSidebar = () => {
-    if (window.innerWidth <= 900) sidebar.setExpanded(false)
+    if (compact) sidebar.setExpanded(false)
   }
   const newChat = () => {
     setEnteringTurnId(undefined)
     setActivePage('agent')
     chat.newChat()
+    resources.clearDraftPreview()
     closeCompactSidebar()
   }
   const previewResource = (id: string) => {
@@ -86,7 +113,7 @@ export default function App() {
   const referenceResource = (id: string) => {
     try {
       chat.addReference(id)
-      if (window.innerWidth <= 900) panel.close()
+      if (compact) panel.close()
       setFocusRequest(request => request + 1)
     } catch (error) {
       resources.report(error instanceof Error ? error.message : 'The resource could not be referenced.')
@@ -101,12 +128,20 @@ export default function App() {
     }
     setEnteringTurnId(undefined)
     resources.closeSaved()
+    resources.clearDraftPreview()
+    if (compact) panel.close()
     setActivePage('agent')
     closeCompactSidebar()
     setFocusRequest(request => request + 1)
   }
+  const libraryProps = {
+    saved, ready: sync.ready, signedIn: !!account.user,
+    onOpen: resources.openSaved, onUse: useSaved, onDelete: resources.removeSaved,
+  }
   const saveResource = (id: string) => {
-    if (resources.save(id, sync.ready) && !account.user) account.open()
+    const sourceChat = chat.conversations.find(conversation => conversation.id === chat.selectedId)
+    const source = sourceChat ? { id: sourceChat.id, title: sourceChat.title } : null
+    if (resources.save(id, sync.ready, source) && !account.user) account.open()
   }
   const resourceActions = { preview: previewResource, reference: referenceResource, save: saveResource, busy: chat.busy }
   const resourceOptions: ContextOption[] = Object.values(chat.board.items).map(resource => ({
@@ -132,7 +167,7 @@ export default function App() {
     dropSurfaceRef,
     disabled: privateHidden || !sync.draftsReady,
     submitDisabled: loadingData,
-    dropEnabled: agentVisible && !privateHidden && sync.draftsReady,
+    dropEnabled: !chatInactive && sync.draftsReady,
     resourceOptions,
     references: privateHidden ? [] : chat.references.map(id => chat.board.items[id]).filter(Boolean),
     onAddFiles: chat.addFiles,
@@ -162,12 +197,17 @@ export default function App() {
           username={account.user?.username}
           activePage={activePage}
           onSelectPage={(page) => {
+            if (page === activePage) {
+              toggleSidebar()
+              return
+            }
             if (page !== activePage) setEnteringTurnId(undefined)
             setActivePage(page)
             closeCompactSidebar()
-            if (page === 'workspace' && window.innerWidth <= 900) panel.close()
           }}
           expanded={sidebar.expanded}
+          resourceFilters={sync.ready && <ResourceFilterSidebar key={sync.scope} filters={filters}
+            headingRef={filterHeading} onDone={compact ? closeFilters : undefined} />}
           onNewChat={newChat}
           onOpenRecentChat={(id) => {
             if (id !== chat.selectedId) setEnteringTurnId(undefined)
@@ -186,34 +226,34 @@ export default function App() {
         />
         <button type="button" className="sidebar-backdrop" aria-label="Close navigation"
           aria-hidden={!sidebar.expanded} inert={!sidebar.expanded} tabIndex={-1}
-          onClick={() => sidebar.setExpanded(false)}
+          onClick={agentVisible ? () => sidebar.setExpanded(false) : closeFilters}
         />
-        <main ref={workspaceRef} className={`workspace ${panelVisible ? 'right-panel-open' : ''}`}
+        <main ref={workspaceRef} className={`workspace ${workspaceMode}`}
+          inert={!agentVisible && compact && sidebar.expanded}
           style={{ '--right-panel-width': `${panel.width}px` } as CSSProperties}>
           <AccountDataNotice issue={account.user ? sync.issue : undefined} loading={loadingData}
             onSignIn={privateHidden && !account.user ? account.open : undefined} onRetry={() => {
               if (sync.issue?.kind === 'conflict') resetChatViews()
               sync.retry()
             }} />
-          <section ref={dropSurfaceRef} className="content-surface assistant-surface" aria-label="Agent" hidden={!agentVisible || privateHidden} inert={!agentVisible || privateHidden}>
-            {hasTurns ? (
-              <ConversationView turns={chat.turns} visible={agentVisible} board={chat.board} evaluator={resources.evaluator}
-                resourceActions={resourceActions} onDecide={chat.decide} messagesRef={messagesRef}
-                enteringTurnId={enteringTurnId}
-                onEntranceEnd={id => setEnteringTurnId(current => current === id ? undefined : current)} />
-            ) : <HomeHero value={privateHidden ? '' : chat.input} onChange={chat.setInput} textareaRef={textarea} />}
-            <div className="agent-composer">
-              {!privateHidden && canRetry(chat.last) && (
-                <button className="text-action retry-response" type="button"
-                  onClick={sync.ready ? chat.retry : account.open}>Retry response</button>
-              )}
-              <Composer draftKey={`${sync.scope}:${chat.selectedId ?? 'draft'}`} messagesRef={messagesRef} {...composerProps} />
-            </div>
-          </section>
-          {!agentVisible && (
-            <WorkspaceLibrary saved={sync.ready ? sync.data.saved : []} ready={sync.ready} signedIn={!!account.user}
-              onOpen={resources.openSaved} onUse={useSaved} onRemove={resources.removeSaved} />
-          )}
+          <div className="assistant-track">
+            <section ref={dropSurfaceRef} className="content-surface assistant-surface" aria-label="Agent"
+              hidden={privateHidden} aria-hidden={chatInactive} inert={chatInactive}>
+              {hasTurns ? (
+                <ConversationView turns={chat.turns} visible={agentVisible} board={chat.board} evaluator={resources.evaluator}
+                  resourceActions={resourceActions} onDecide={chat.decide} messagesRef={messagesRef}
+                  enteringTurnId={enteringTurnId}
+                  onEntranceEnd={id => setEnteringTurnId(current => current === id ? undefined : current)} />
+              ) : <HomeHero value={privateHidden ? '' : chat.input} onChange={chat.setInput} textareaRef={textarea} />}
+              <div className="agent-composer">
+                {!privateHidden && canRetry(chat.last) && (
+                  <button className="text-action retry-response" type="button"
+                    onClick={sync.ready ? chat.retry : account.open}>Retry response</button>
+                )}
+                <Composer draftKey={`${sync.scope}:${chat.selectedId ?? 'draft'}`} messagesRef={messagesRef} {...composerProps} />
+              </div>
+            </section>
+          </div>
           {panelAvailable && (
             <ResizeHandle className={`panel-resizer ${panel.open ? '' : 'collapsed'}`}
               label="Resize right panel"
@@ -228,13 +268,19 @@ export default function App() {
             />
           )}
           <div className="right-panel-track">
-            <RightPanel open={panelVisible} conversationId={privateHidden ? null : chat.selectedId} board={privateHidden ? EMPTY_BOARD : chat.board}
-              evaluator={resources.evaluator} selected={privateHidden ? undefined : resources.selected}
-              resourceActions={resourceActions} onBack={() => resources.select('')}
-              previewActions={{
-                onChange: resources.change, onSource: resources.select,
-                onExpand: () => resources.expand(resources.selected?.id),
-              }} />
+            <div className="workspace-right-surface">
+              <RightPanel open={panelVisible} conversationId={privateHidden ? null : chat.selectedId} board={privateHidden ? EMPTY_BOARD : chat.board}
+                library={!chat.selectedId && <ResourceLibrary key={sync.scope} inPanel active={panelVisible} {...libraryProps} />}
+                evaluator={resources.evaluator} selected={privateHidden ? undefined : resources.selected}
+                resourceActions={resourceActions} onBack={() => resources.select('')}
+                previewActions={{
+                  onChange: resources.change, onSource: resources.select,
+                  onExpand: () => resources.expand(resources.selected?.id),
+                }} />
+              <ResourceLibrary key={sync.scope} active={!agentVisible} filters={filters}
+                filterOpenerRef={filterOpener} onOpenFilters={sidebar.expanded ? undefined : openFilters}
+                {...libraryProps} />
+            </div>
           </div>
         </main>
       </div>
@@ -243,7 +289,7 @@ export default function App() {
           actions={{ onChange: resources.change, onSource: resources.expand }}
           onClose={() => resources.expand(undefined)} />
       )}
-      {sync.ready && !agentVisible && resources.savedResource && resources.savedBoard && resources.savedEvaluator && (
+      {sync.ready && resources.savedResource && resources.savedBoard && resources.savedEvaluator && (
         <ResourceDialog board={resources.savedBoard} evaluator={resources.savedEvaluator} resource={resources.savedResource}
           actions={{ onSource: resources.chooseSavedSource }} onClose={resources.closeSaved} />
       )}

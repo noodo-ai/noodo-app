@@ -1,0 +1,17 @@
+.icon-tooltip {
+  position: fixed;
+  z-index: 100;
+  inset: 0 auto auto 0;
+  max-width: calc(100vw - 12px);
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  visibility: hidden;
+}

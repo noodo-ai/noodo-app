@@ -1,3 +1,4 @@
+import { IconButton } from '../../../shared/components/IconButton'
 import { createLucideIcon, PanelLeft, PanelLeftClose, PanelLeftOpen, PanelRight, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { NoodoMark } from '../../../shared/components/NoodoMark'
 
@@ -27,31 +28,31 @@ export function WorkspaceHeader({ sidebarExpanded, panelOpen, onNewChat, onToggl
         <button type="button" className="brand-button" aria-label="Start a new chat" onClick={onNewChat}>
           <NoodoMark label="NOODO" />
         </button>
-        <button
+        <IconButton
           type="button"
+          tooltipSide="bottom"
           className="frame-icon-button sidebar-toggle"
-          aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Open sidebar'}
+          label={sidebarExpanded ? 'Collapse sidebar' : 'Open sidebar'}
           aria-expanded={sidebarExpanded}
           aria-controls="workspace-sidebar-content"
-          title={sidebarExpanded ? 'Collapse sidebar' : 'Open sidebar'}
           onClick={onToggleSidebar}
         >
           <span className="panel-toggle-default">{sidebarExpanded ? <PanelLeft size={18} strokeWidth={1.6} /> : <SquarePaddingLeft size={18} strokeWidth={1.6} />}</span>
           <span className="panel-toggle-action">{sidebarExpanded ? <PanelLeftClose size={18} strokeWidth={1.6} /> : <PanelLeftOpen size={18} strokeWidth={1.6} />}</span>
-        </button>
+        </IconButton>
       </div>
-      {showRightPanelControl && <button
+      {showRightPanelControl && <IconButton
         type="button"
+        tooltipSide="bottom"
         className="frame-icon-button panel-toggle"
-        aria-label={panelOpen ? 'Close right panel' : 'Open right panel'}
+        label={panelOpen ? 'Close right panel' : 'Open right panel'}
         aria-expanded={panelOpen}
         aria-controls="workspace-right-panel"
-        title={panelOpen ? 'Close right panel' : 'Open right panel'}
         onClick={onTogglePanel}
       >
         <span className="panel-toggle-default">{panelOpen ? <PanelRight size={18} strokeWidth={1.6} /> : <SquarePaddingRight size={18} strokeWidth={1.6} />}</span>
         <span className="panel-toggle-action">{panelOpen ? <PanelRightClose size={18} strokeWidth={1.6} /> : <PanelRightOpen size={18} strokeWidth={1.6} />}</span>
-      </button>}
+      </IconButton>}
     </header>
   )
 }

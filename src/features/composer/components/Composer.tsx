@@ -1,3 +1,4 @@
+import { IconButton } from '../../../shared/components/IconButton'
 import { ArrowUp, Plus, Square } from 'lucide-react'
 import { useRef, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -110,24 +111,24 @@ export function Composer({
         <p className="composer-context-status" role="status">{context.reading ? 'Reading files…' : context.fileStatus}</p>
       )}
       <div className="composer-actions">
-        <button type="button" className="composer-tool" aria-label="Add files and more" title="Add files and more"
+        <IconButton type="button" className="composer-tool" label="Add files and more"
           aria-pressed={context.searching} aria-haspopup="listbox" aria-expanded={context.open}
           aria-controls={context.open ? context.menuId : undefined} disabled={disabled || busy || context.reading}
           onMouseDown={event => event.preventDefault()} onClick={context.toggle}>
           <Plus size={15} strokeWidth={1.7} aria-hidden="true" />
-        </button>
+        </IconButton>
         {busy ? (
-          <button type="button" className="send-button" onClick={event => {
+          <IconButton type="button" className="send-button" onClick={event => {
             // Stopping can restore the submit button before the click's default action runs.
             event.preventDefault()
             onCancel?.()
-          }} aria-label="Stop response">
+          }} label="Stop response">
             <Square size={14} fill="currentColor" stroke="none" aria-hidden="true" />
-          </button>
+          </IconButton>
         ) : (
-          <button className="send-button" disabled={!canSend} aria-label="Send task" type="submit">
+          <IconButton className="send-button" disabled={!canSend} label="Send task" type="submit">
             <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
-          </button>
+          </IconButton>
         )}
       </div>
       <input ref={fileRef} type="file" accept=".txt,.md,.csv,.tsv,.json,.xml,.yaml,.yml,.log,text/plain"

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import type { createEvaluator } from '../../resources/evaluate'
 import { summary } from '../../resources/presentation'
@@ -5,7 +6,7 @@ import { resourceLabel, type Board, type Resource } from '../../resources/types'
 import { ResourcePreview, type ResourcePreviewActions } from '../../resources/components/ResourcePreview'
 import { ResourceIcon, type ResourceActions } from '../../resources/components/ResourceResults'
 
-export function RightPanel({ open, conversationId, board, evaluator, selected, resourceActions, previewActions, onBack }: {
+export function RightPanel({ open, conversationId, board, evaluator, selected, resourceActions, previewActions, onBack, library }: {
   open: boolean
   conversationId: string | null
   board: Board
@@ -14,6 +15,7 @@ export function RightPanel({ open, conversationId, board, evaluator, selected, r
   resourceActions: ResourceActions
   previewActions: ResourcePreviewActions
   onBack: () => void
+  library?: ReactNode
 }) {
   const items = Object.values(board.items)
   const input = new Set(board.inputs)
@@ -24,10 +26,7 @@ export function RightPanel({ open, conversationId, board, evaluator, selected, r
   return (
     <aside id="workspace-right-panel" className="right-panel" aria-label="Resources"
       aria-hidden={!open} inert={!open}>
-      {!items.length ? <div key={conversationId} className="panel-empty">
-        <h2>Resources</h2>
-        <p>No resources yet.</p>
-      </div> : <div key={conversationId} className="resource-panel-content">
+      {library && !selected ? library : <div key={conversationId} className="resource-panel-content">
         {selected ? <>
           <div className="resource-panel-top">
             <button type="button" className="text-action resource-back" onClick={onBack}>
@@ -35,7 +34,7 @@ export function RightPanel({ open, conversationId, board, evaluator, selected, r
             </button>
             <div className="resource-actions">
               <button type="button" disabled={resourceActions.busy} onClick={() => resourceActions.reference(selected.id)}>Use in chat</button>
-              <button type="button" onClick={() => resourceActions.save(selected.id)}>Save to workspace</button>
+              <button type="button" onClick={() => resourceActions.save(selected.id)}>Save to Resources</button>
             </div>
           </div>
           <ResourcePreview key={selected.id} board={board} resource={selected} evaluator={evaluator} actions={previewActions} />

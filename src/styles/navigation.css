@@ -10,7 +10,7 @@
 .rail-button.active { border-color: var(--line); }
 .rail-button:focus-visible { outline: 1px solid var(--text-muted); outline-offset: 2px; }
 .sidebar-content { display: flex; flex-direction: column; width: var(--sidebar-width); min-width: 0; min-height: 0; background: var(--surface); opacity: 0; visibility: hidden; transition: opacity 100ms ease-out, visibility 0s linear 300ms, var(--theme-transition); }
-.sidebar.expanded .sidebar-content { opacity: 1; visibility: visible; transition: opacity 160ms ease-out 100ms, visibility 0s, var(--theme-transition); }
+.sidebar.expanded .sidebar-content { opacity: 1; visibility: visible; transition: var(--theme-transition); }
 .resize-handle { display: grid; place-items: center; width: var(--panel-gap); padding: 0; border: 0; outline: none; background: transparent; cursor: col-resize; touch-action: none; }
 .resize-handle::before { position: absolute; inset: 0 -2px; content: ''; }
 .resize-handle > span { width: 2px; height: 42px; border-radius: 2px; background: var(--line-strong); opacity: 0; pointer-events: none; transition: height var(--ease), opacity var(--ease), var(--theme-transition); }
@@ -83,7 +83,7 @@
 }
 .nav-item > span { position: relative; z-index: 1; }
 .nav-label { flex: 0 0 auto; opacity: 0; visibility: hidden; transition: opacity 100ms ease-out, visibility 0s linear 100ms, var(--theme-transition); }
-.sidebar.expanded .nav-label { opacity: 1; visibility: visible; transition: opacity 100ms ease-out 140ms, visibility 0s, var(--theme-transition); }
+.sidebar.expanded .nav-label { opacity: 1; visibility: visible; transition: var(--theme-transition); }
 .nav-item:hover, .nav-item:focus-visible { color: var(--text); }
 .nav-item:hover::before, .nav-item:focus-visible::before, .nav-item.active::before { opacity: 1; }
 .new-chat-icon { display: grid; width: 17px; height: 17px; flex: 0 0 17px; }
@@ -159,31 +159,6 @@
   .recent-chat-delete { opacity: 1; pointer-events: auto; }
   .recent-chat-loading { right: 32px; }
   .recent-chat-row.responding .recent-chat-open { padding-right: 32px; }
-}
-
-.delete-chat-dialog {
-  width: min(420px, calc(100vw - 32px));
-  padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-shell);
-  background: var(--raised);
-  color: var(--text);
-}
-.delete-chat-dialog::backdrop { background: rgba(0, 0, 0, .6); }
-.delete-chat-dialog h2 { margin: 0 0 12px; color: var(--text-strong); font-size: 18px; font-weight: 500; }
-.delete-chat-dialog p { margin: 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.delete-chat-dialog strong { font-weight: 500; }
-.delete-chat-dialog .scope-note { margin-top: 12px; }
-.delete-chat-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
-.delete-chat-actions button { min-height: 30px; padding: 0 12px; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; }
-.delete-chat-actions button:hover { background: var(--hover); }
-.delete-chat-actions .delete-chat-confirm { background: var(--text-strong); color: var(--surface); }
-.delete-chat-actions .delete-chat-confirm:hover { background: var(--text); }
-.delete-chat-actions button:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 3px; }
-.delete-chat-actions button:disabled { opacity: .45; cursor: default; }
-
-@media (pointer: coarse) {
-  .delete-chat-actions button { min-height: 36px; }
 }
 
 .user-button:active { background: var(--line); }

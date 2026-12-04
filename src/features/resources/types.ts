@@ -70,6 +70,7 @@ export interface SavedResource {
   root: string
   items: Record<string, Resource>
   savedAt: number
+  sourceChat?: { id: string; title: string } | null
 }
 
 export type Operation =

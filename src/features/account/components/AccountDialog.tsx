@@ -1,3 +1,4 @@
+import { IconButton } from '../../../shared/components/IconButton'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { LogOut, X } from 'lucide-react'
 import type { AccountUser, AuthMode } from '../api'
@@ -80,10 +81,10 @@ export function AccountDialog({ user, checking, onAuthenticate, onSignOut, canDi
       <div className="account-dialog-content">
         <div className="account-dialog-header">
           <h2 id="account-dialog-title">{checking ? 'Account' : title}</h2>
-          <button type="button" className="frame-icon-button" aria-label="Close account dialog"
+          <IconButton type="button" className="frame-icon-button" label="Close account dialog"
             disabled={pending} onClick={close}>
             <X size={18} strokeWidth={1.65} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
         {checking ? <p className="account-status" role="status">Checking your session…</p> : user ? (
           <div className="account-profile">

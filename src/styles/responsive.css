@@ -1,6 +1,6 @@
 @media (max-width: 900px) {
   .app-shell.sidebar-expanded { --navigation-width: var(--sidebar-rail-width); }
-  .workspace-layout, .workspace { transition: var(--theme-transition); }
+  .workspace-layout { transition: var(--theme-transition); }
   .sidebar-region { z-index: 45; width: var(--sidebar-rail-width); transition: width var(--panel-motion), var(--theme-transition); }
   .sidebar-region.expanded { width: min(calc(var(--sidebar-rail-width) + var(--sidebar-width)), calc(100vw - 24px)); }
   .sidebar-scroll { padding: 7px; }
@@ -12,11 +12,9 @@
   .recent-chat-row.responding .recent-chat-open { padding-right: 36px; }
   .sidebar-resizer, .panel-resizer { display: none; }
   .wordmark { font-size: 48px; }
-  .workspace, .workspace.right-panel-open { grid-template-columns: minmax(0, 1fr) 0px; }
-  .workspace { overflow: clip; }
-  .right-panel-track { grid-area: auto; position: absolute; z-index: 40; inset: 0 0 0 auto; width: min(360px, 100%); border-radius: var(--radius-shell); transform: translateX(100%); visibility: hidden; pointer-events: none; transition: transform var(--panel-motion), visibility 0s linear 300ms, var(--theme-transition); }
-  .workspace.right-panel-open .right-panel-track { transform: translateX(0); visibility: visible; pointer-events: auto; transition: transform var(--panel-motion), visibility 0s, var(--theme-transition); }
-  .right-panel { width: 100%; margin-left: 0; }
+  .workspace { --visible-panel-width: min(360px, 100cqw); --right-gap: 0px; overflow: clip; }
+  .workspace.right-panel-open { --right-track-width: min(360px, 100%); }
+  .assistant-track .assistant-surface { width: 100cqw; }
   .sidebar-backdrop { display: block; position: absolute; z-index: 44; inset: 0; padding: 0; border: 0; border-radius: var(--radius-shell); background: rgba(0, 0, 0, .25); cursor: default; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 180ms ease-out, visibility 0s linear 300ms, var(--theme-transition); }
   .sidebar-expanded .sidebar-backdrop { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 180ms ease-out, visibility 0s, var(--theme-transition); }
 }

@@ -1,3 +1,4 @@
+import { IconButton } from '../../../shared/components/IconButton'
 import { useLayoutEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import type { createEvaluator } from '../evaluate'
@@ -23,9 +24,9 @@ export function ResourceDialog({ board, resource, evaluator, actions, onClose }:
       onClick={event => { if (event.currentTarget === event.target) onClose() }}>
       <div className="resource-dialog-content">
         <div className="resource-dialog-top">
-          <button type="button" className="frame-icon-button" onClick={onClose} aria-label="Close preview" autoFocus>
+          <IconButton type="button" className="frame-icon-button" onClick={onClose} label="Close preview" autoFocus>
             <X size={18} strokeWidth={1.65} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
         <ResourcePreview key={resource.id} board={board} resource={resource} evaluator={evaluator} actions={actions} expanded />
       </div>
